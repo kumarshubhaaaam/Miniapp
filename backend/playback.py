@@ -179,7 +179,20 @@ def movie_playback(row, template_override="", imdb_override="", primary_embed_ba
         template = imdb_override or (base + "/{imdb_id}" if base else "")
         template = imdb_template(template)
         url = template.replace("{imdb_id}", imdb_id) if template and has_imdb else None
-        return playback_result([("primary", resolve(url, origins))])
+        candidates = [("primary", resolve(url, origins))]
+        # Use a per-title cleared backup or an explicitly configured operator-approved
+        # TMDB template; never discover or fetch third-party playback URLs.
+        if has_tmdb:
+            backup = resolve(licensed_registry().get(str(tmdb_id)), origins)
+            if not backup:
+                for configured in (template_override, os.getenv("NX_EMBED_TEMPLATE", "")):
+                    configured = (configured or "").strip()
+                    if "{tmdb_id}" in configured:
+                        backup = resolve(configured.replace("{tmdb_id}", str(tmdb_id)), origins)
+                        if backup:
+                            break
+            candidates.append(("licensed_fallback", backup))
+        return playback_result(candidates)
     if row.get("added_via") == "automatic":
         return playback_result([("template", resolve(templated_url(tmdb_id, template_override), origins))])
     if base:

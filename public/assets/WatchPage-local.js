@@ -5,22 +5,23 @@ import {resolveVideoSource} from './netx-player-sources.js';
 import {l as saveProgress,s as getProgress} from './watchProgress-DoNZTp1F.js';
 import {t as releaseState} from './releaseState-C2N0ZwEQ.js';
 const R=wrap(react(),1),J=jsx(),h=J.jsx,hs=J.jsxs;
-function NativePlayer({source,title,episode,season}){
+function NativePlayer({source,title,episode,season,onFailure}){
  const [state,setState]=R.useState('loading'),[retry,setRetry]=R.useState(0),last=R.useRef(0);
  const persist=(video,completed=false)=>{if(!Number.isFinite(video.duration)||!Number.isFinite(video.currentTime)||video.duration<=0)return;saveProgress({id:title.id,mediaType:title.type,title:title.title,poster:title.poster,backdrop:title.backdrop,year:title.year,season,episode,timestamp:video.currentTime,duration:video.duration,completed})};
  R.useEffect(()=>{setState('loading');const timeout=setTimeout(()=>setState(s=>s==='loading'?'slow':s),15000);return()=>clearTimeout(timeout)},[source.url,retry]);
- return hs('div',{className:'nx-watch-screen',children:[h('video',{key:retry,src:source.url,poster:title.backdrop||title.poster,controls:true,playsInline:true,preload:'metadata',className:'nx-watch-media',onLoadedMetadata:e=>{const v=e.currentTarget,p=getProgress(title.type,title.id,season,episode);if(p&&!p.completed&&p.timestamp>15&&p.timestamp<v.duration-10)v.currentTime=p.timestamp},onCanPlay:()=>setState('ready'),onWaiting:()=>setState('loading'),onPlaying:()=>setState('ready'),onError:()=>setState('error'),onTimeUpdate:e=>{if(Date.now()-last.current>5000){last.current=Date.now();persist(e.currentTarget)}},onPause:e=>persist(e.currentTarget),onEnded:e=>persist(e.currentTarget,true)}),state==='loading'?h('div',{className:'absolute pointer-events-none nx-player-status',role:'status',children:'Loading video…'}):null,state==='error'||state==='slow'?hs('div',{className:'absolute nx-player-status glass rounded-xl p-4',role:'alert',children:[h('p',{children:state==='error'?'Video unavailable or unsupported format.':'Video is taking longer than expected.'}),h('button',{className:'btn-glass px-3 py-2 mt-2',onClick:()=>setRetry(x=>x+1),children:'Retry'})]}):null]});
+ return hs('div',{className:'nx-watch-screen',children:[h('video',{key:retry,src:source.url,poster:title.backdrop||title.poster,controls:true,playsInline:true,preload:'metadata',className:'nx-watch-media',onLoadedMetadata:e=>{const v=e.currentTarget,p=getProgress(title.type,title.id,season,episode);if(p&&!p.completed&&p.timestamp>15&&p.timestamp<v.duration-10)v.currentTime=p.timestamp},onCanPlay:()=>setState('ready'),onWaiting:()=>setState('loading'),onPlaying:()=>setState('ready'),onError:()=>{setState('error');onFailure?.()},onTimeUpdate:e=>{if(Date.now()-last.current>5000){last.current=Date.now();persist(e.currentTarget)}},onPause:e=>persist(e.currentTarget),onEnded:e=>persist(e.currentTarget,true)}),state==='loading'?h('div',{className:'absolute pointer-events-none nx-player-status',role:'status',children:'Loading video…'}):null,state==='error'||state==='slow'?hs('div',{className:'absolute nx-player-status glass rounded-xl p-4',role:'alert',children:[h('p',{children:state==='error'?'Video unavailable or unsupported format.':'Video is taking longer than expected.'}),h('button',{className:'btn-glass px-3 py-2 mt-2',onClick:()=>setRetry(x=>x+1),children:'Retry'})]}):null]});
 }
 function blocksInlineShare(url){
  try{return ['hdplay4u.tv','www.hdplay4u.tv'].includes(new URL(url).hostname)}catch{return false}
 }
-function EmbedPlayer({source,alternate,onAlternate}){
+function EmbedPlayer({source,alternate,onAlternate,onFailure}){
  const [state,setState]=R.useState('loading'),[retry,setRetry]=R.useState(0);
  const screen=R.useRef(null),[full,setFull]=R.useState(false),[fullError,setFullError]=R.useState('');
  const managed=blocksInlineShare(source.url);
  R.useEffect(()=>{const sync=()=>setFull(document.fullscreenElement===screen.current);document.addEventListener('fullscreenchange',sync);return()=>document.removeEventListener('fullscreenchange',sync)},[]);
  const toggleFull=async()=>{setFullError('');try{if(document.fullscreenElement===screen.current){await document.exitFullscreen()}else if(screen.current?.requestFullscreen){await screen.current.requestFullscreen()}else{setFullError('Fullscreen is not supported in this browser.')}}catch{setFullError('Fullscreen is unavailable in this browser.')}};
- R.useEffect(()=>{const t=setTimeout(()=>setState(v=>v==='loading'?'slow':v),12000);return()=>clearTimeout(t)},[source.url,retry]);
+ R.useEffect(()=>{const t=setTimeout(()=>setState(v=>v==='loading'?'slow':v),6000);return()=>clearTimeout(t)},[source.url,retry]);
+ R.useEffect(()=>{if(state==='slow'||state==='error')onFailure?.()},[state,onFailure]);
  const reload=()=>{setState('loading');setRetry(v=>v+1)};
  return hs(J.Fragment,{children:[hs('div',{ref:screen,className:'nx-watch-screen'+(managed?' nx-watch-managed-fullscreen':''),children:[
   h('iframe',{key:retry,title:'Video player',src:source.url,sandbox:'allow-scripts allow-same-origin allow-presentation',referrerPolicy:'strict-origin-when-cross-origin',allow:managed?"autoplay; encrypted-media; fullscreen 'none'; picture-in-picture; web-share 'none'":"autoplay; encrypted-media; fullscreen; picture-in-picture; web-share 'none'",allowFullScreen:!managed,loading:'eager',className:'nx-watch-media',onLoad:()=>setState('loaded'),onError:()=>setState('error')}),
@@ -31,14 +32,21 @@ function EmbedPlayer({source,alternate,onAlternate}){
   hs('div',{className:'nx-watch-controls',children:[h('span',{className:'nx-watch-help',children:'If the video does not start, try reloading the player.'}),h('button',{className:'btn-glass nx-watch-action',onClick:reload,children:'Reload player'}),managed?h('button',{className:'btn-glass nx-watch-action',onClick:toggleFull,disabled:!document.fullscreenEnabled,children:'Fullscreen'}):null,fullError?h('span',{className:'nx-watch-help',role:'status',children:fullError}):null]})]});
 }
 function Players({sources,title,season,episode}){
- const [selected,setSelected]=R.useState(null);
+ const [selected,setSelected]=R.useState(null),[notice,setNotice]=R.useState('');
  const index=Math.max(0,sources.findIndex(s=>s.url===selected)),source=sources[index];
  const next=(index+1)%sources.length,hasChoice=sources.length>1;
+ const attempted=R.useRef(new Set());
+ const switchOnFailure=R.useCallback(()=>{
+  attempted.current.add(source.url);
+  const backup=sources.slice(index+1).find(s=>!attempted.current.has(s.url));
+  if(backup){setNotice('Backup server selected.');setSelected(backup.url)}
+ },[source.url,index,sources]);
+ const select=s=>{attempted.current.clear();setNotice('');setSelected(s.url)};
  const player=source.kind==='direct'
-  ?h(NativePlayer,{source,title,season,episode},source.url)
-  :h(EmbedPlayer,{source,alternate:hasChoice?'Server '+(next+1):null,onAlternate:()=>setSelected(sources[next].url)},source.url);
+  ?h(NativePlayer,{source,title,season,episode,onFailure:switchOnFailure},source.url)
+  :h(EmbedPlayer,{source,alternate:hasChoice?'Server '+(next+1):null,onAlternate:()=>select(sources[next]),onFailure:switchOnFailure},source.url);
  if(!hasChoice)return player;
- return hs(J.Fragment,{children:[player,h('div',{className:'nx-watch-servers',role:'group','aria-label':'Playback server',children:sources.map((s,i)=>h('button',{className:'btn-glass nx-watch-action','aria-pressed':i===index,disabled:i===index,onClick:()=>setSelected(s.url),children:'Server '+(i+1)},s.url))})]});
+ return hs(J.Fragment,{children:[player,notice?h('span',{className:'nx-watch-help',role:'status',children:notice}):null,h('div',{className:'nx-watch-servers',role:'group','aria-label':'Playback server',children:sources.map((s,i)=>h('button',{className:'btn-glass nx-watch-action','aria-pressed':i===index,disabled:i===index,onClick:()=>select(s),children:'Server '+(i+1)+(i===0?'':' · Backup')},s.url))})]});
 }
 function validSource(s){
  if(!s||!['direct','embed'].includes(s.kind))return false;

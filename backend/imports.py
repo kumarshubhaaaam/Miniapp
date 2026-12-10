@@ -12,6 +12,7 @@ import uuid
 from typing import Literal
 
 from . import refresh, tmdb
+from .playback import IMDB_ID
 import ijson
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
@@ -99,7 +100,15 @@ def enrich(raw):
     return tmdb.fetch(raw.get("media_type", "movie"), raw.get("tmdb_id")) | raw
 
 
-def normalize(raw, tmdb=False):
+def lookup_import_imdb(tmdb_id):
+    remote = tmdb.request(f"movie/{tmdb_id}")
+    imdb_id = remote.get("imdb_id")
+    if remote.get("id") == tmdb_id and isinstance(imdb_id, str) and IMDB_ID.fullmatch(imdb_id):
+        return imdb_id
+    return None
+
+
+def normalize(raw, tmdb=False, *, json_movie=False):
     if not isinstance(raw, dict):
         raise ValueError("Each record must be an object")
     raw = dict(raw)
@@ -111,7 +120,18 @@ def normalize(raw, tmdb=False):
                 if value.startswith("[") or key == "seasons"
                 else [s.strip() for s in value.split("|") if s.strip()]
             )
-    return Title.model_validate(enrich(raw) if tmdb else raw)
+    model = Title.model_validate(enrich(raw) if tmdb else raw)
+    # JSON imports are operator-selected movies. Resolve missing IMDb metadata
+    # through the official metadata API only; never look up playback URLs.
+    if (json_movie and model.media_type == "movie" and not model.imdb_id
+            and model.tmdb_id and not tmdb and os.getenv("TMDB_TOKEN")):
+        try:
+            imdb_id = lookup_import_imdb(model.tmdb_id)
+            if imdb_id:
+                model.imdb_id = imdb_id
+        except (ValueError, TypeError, AttributeError):
+            pass  # Keep valid imports usable with the configured TMDB backup.
+    return model
 
 
 def message(exc):
@@ -139,7 +159,7 @@ def preview(meta):
                 if n > MAX_RECORDS:
                     raise ValueError("Maximum 200,000 records per job")
                 try:
-                    model = normalize(raw, meta["enrich"])
+                    model = normalize(raw, meta["enrich"], json_movie=meta["format"] == "json")
                     data = model.model_dump(mode="json", exclude_unset=True)
                     data["media_type"] = model.media_type
                     identity = json.dumps(
@@ -227,7 +247,11 @@ def apply_batch(entry):
                         }
                         supplied = model.model_dump(exclude_unset=True)
                         model = Title.model_validate(retained | supplied)
-                    save(db, model, existing, added_via="automatic")
+                    json_movie = meta["format"] == "json" and model.media_type == "movie"
+                    entry_id = save(db, model, existing, added_via="manual" if json_movie else "automatic")
+                    # Only explicit JSON update jobs change the origin of existing titles.
+                    if json_movie and existing:
+                        db.execute("UPDATE titles SET added_via='manual' WHERE id=?", (entry_id,))
                     state = "updated" if existing else "created"
             except (ValueError, sqlite3.IntegrityError) as exc:
                 db.execute("ROLLBACK TO record")

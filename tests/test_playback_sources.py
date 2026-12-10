@@ -41,6 +41,16 @@ class PlaybackTests(unittest.TestCase):
         for update in ({'upcoming':True},{'status':'draft'},{'media_type':'series'},{'release_date':'2199-01-01'},{'release_date':None},{'release_date':None,'release_status':'Planned'}):
             self.assertIsNone(movie_playback(self.row | update)['source'])
 
+    def test_manual_movie_configured_backup(self):
+        row = self.row | {'added_via':'manual','imdb_id':'tt4154664','tmdb_id':102}
+        result = movie_playback(row, self.tmdb, primary_embed_base=self.base)
+        self.assertEqual([s['url'] for s in result['sources']], [self.base+'/tt4154664',self.tmdb.replace('{tmdb_id}','102')])
+        result = movie_playback(row | {'imdb_id':None}, self.tmdb, primary_embed_base=self.base)
+        self.assertEqual(result['source']['url'],self.tmdb.replace('{tmdb_id}','102'))
+        with patch.dict(os.environ,{'NX_EMBED_TEMPLATE':'','NX_LICENSED_MOVIE_SOURCES':'{}'}):
+            result = movie_playback(row, primary_embed_base=self.base)
+            self.assertEqual(len(result['sources']),1)
+
     def test_origin_validation(self):
         with patch.dict(os.environ,{'NX_APPROVED_EMBED_ORIGINS':'https://video.example.org,https://bad.example.org/path,https://bad.example.org;script-src,https://127.0.0.1,https://user@example.org,https://foo.local,https://video.example.org'}):
             self.assertEqual(approved_origins(),['https://video.example.org', 'https://secondary.example.org'])
