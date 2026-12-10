@@ -1,3 +1,5 @@
+import {syncHomeSplash} from "./splash.js";
+syncHomeSplash();
 // Keep the initial loading state visible even if an entry module cannot load.
 import('./index-GEh4lD6Z.js').catch(error=>{
   console.error('NetXStream startup failed',error);
