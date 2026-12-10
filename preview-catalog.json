@@ -1,0 +1,45 @@
+[
+  {
+    "title": "Preview \u2014 Mountain Journey",
+    "media_type": "movie",
+    "year": 2024,
+    "release_date": "2024-01-01",
+    "description": "Synthetic layout preview. No licensed media attached.",
+    "genres": [
+      "Adventure"
+    ],
+    "rating": 7.5
+  },
+  {
+    "title": "Preview \u2014 Blue Horizon",
+    "media_type": "movie",
+    "year": 2024,
+    "release_date": "2024-01-01",
+    "description": "Synthetic layout preview. No licensed media attached.",
+    "genres": [
+      "Adventure"
+    ],
+    "rating": 7.8
+  },
+  {
+    "title": "Preview \u2014 City Lights",
+    "media_type": "movie",
+    "year": 2024,
+    "release_date": "2024-01-01",
+    "description": "Synthetic layout preview. No licensed media attached.",
+    "genres": [
+      "Adventure"
+    ],
+    "rating": 8.1
+  },
+  {
+    "title": "Preview \u2014 Future Release",
+    "media_type": "movie",
+    "year": 2199,
+    "release_date": "2199-01-01",
+    "genres": [
+      "Adventure"
+    ],
+    "description": "Synthetic upcoming countdown test."
+  }
+]

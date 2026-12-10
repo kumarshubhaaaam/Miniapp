@@ -1,0 +1,123 @@
+"""Operator-approved playback only; never discover, proxy or fetch provider URLs."""
+import json
+import os
+import re
+from urllib.parse import urlsplit, parse_qs
+from datetime import datetime, timedelta, timezone
+
+HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+VIDEO = re.compile(r"\.(?:mp4|m4v|webm|ogv|ogg|mov|m3u8)$", re.I)
+YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+
+
+def parsed_https(value):
+    if not isinstance(value, str) or not value or len(value) > 2048 or any(ord(c) <= 32 or ord(c) == 127 for c in value) or "\\" in value:
+        return None
+    try:
+        u = urlsplit(value)
+        host = u.hostname or ""
+        if (u.scheme != "https" or u.username is not None or u.password is not None
+                or u.port is not None or not HOST.fullmatch(host)
+                or host.endswith((".local", ".internal", ".localhost", ".test", ".invalid"))):
+            return None
+        if u.netloc != host:
+            return None
+        return u
+    except ValueError:
+        return None
+
+
+DEFAULT_EMBED_TEMPLATE = "https://framextv.fun/embed/{tmdb_id}"
+
+
+def allow_any_embed():
+    # On by default. Set NX_ALLOW_ANY_EMBED=0 to restrict to approved origins only.
+    return os.getenv("NX_ALLOW_ANY_EMBED", "1").strip().lower() not in {"0", "false", "no", "off"}
+
+
+def embed_template(override=""):
+    """Movie player link for every movie. Priority: admin setting > NX_EMBED_TEMPLATE env > default."""
+    for value in (override, os.getenv("NX_EMBED_TEMPLATE", ""), DEFAULT_EMBED_TEMPLATE):
+        value = (value or "").strip()
+        if "{tmdb_id}" in value and parsed_https(value.replace("{tmdb_id}", "1")):
+            return value
+    return ""
+
+
+def templated_url(tmdb_id, override=""):
+    template = embed_template(override)
+    return template.replace("{tmdb_id}", str(tmdb_id)) if template else None
+
+
+def approved_origins(template_override=""):
+    result = []
+    for value in os.getenv("NX_APPROVED_EMBED_ORIGINS", "").split(",")[:32]:
+        value = value.strip()
+        u = parsed_https(value)
+        if u and value == "https://" + u.hostname and value not in result:
+            result.append(value)
+    template = embed_template(template_override)
+    if template:
+        origin = "https://" + parsed_https(template.replace("{tmdb_id}", "1")).hostname
+        if origin not in result:
+            result.append(origin)
+    return result
+
+
+def resolve(value, origins=()):
+    u = parsed_https(value)
+    if not u:
+        return None
+    origin = "https://" + u.hostname
+    if VIDEO.search(u.path):
+        return {"kind": "direct", "url": value, "provider": "Direct video"}
+    key = None
+    if u.hostname == "youtu.be":
+        key = u.path.strip("/")
+    elif u.hostname in {"youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com"}:
+        if u.path == "/watch":
+            key = parse_qs(u.query).get("v", [None])[0]
+        elif u.path.startswith("/embed/"):
+            key = u.path.removeprefix("/embed/").strip("/")
+    if key and YT_ID.fullmatch(key):
+        return {"kind": "embed", "url": "https://www.youtube-nocookie.com/embed/" + key, "provider": "YouTube"}
+    if u.hostname == "player.vimeo.com" and re.fullmatch(r"/video/\d+/?", u.path):
+        return {"kind": "embed", "url": value, "provider": "Vimeo"}
+    if (origin in origins or allow_any_embed()) and u.path not in ("", "/"):
+        return {"kind": "embed", "url": value, "provider": "Approved embed"}
+    return None
+
+
+def licensed_registry():
+    try:
+        data = json.loads(os.getenv("NX_LICENSED_MOVIE_SOURCES", "{}"))
+        return data if isinstance(data, dict) and len(data) <= 10000 else {}
+    except (ValueError, TypeError):
+        return {}
+
+
+def movie_playback(row, template_override=""):
+    if row.get("media_type") != "movie" or row.get("status") != "published" or row.get("upcoming"):
+        return {"source": None, "reason": "unavailable"}
+    date = row.get("effective_release") or row.get("release_date")
+    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()
+    if date and date > today:
+        return {"source": None, "reason": "unavailable"}
+    if not date and str(row.get("release_status", "")).upper() in {"PLANNED", "UPCOMING", "IN PRODUCTION", "NOT_YET_RELEASED"}:
+        return {"source": None, "reason": "unavailable"}
+    origins = approved_origins(template_override)
+    raw = row.get("playback_url")
+    if raw:
+        if isinstance(row.get("tmdb_id"), int):
+            raw = raw.replace("{tmdb_id}", str(row["tmdb_id"]))
+        source = resolve(raw, origins)
+        return {"source": source, "reason": "manual" if source else "unsupported"}
+    # A registry is a list of individually cleared works, not a blanket provider fallback.
+    tmdb_id = row.get("tmdb_id")
+    if not isinstance(tmdb_id, int) or tmdb_id <= 0 or not date and str(row.get("release_status", "")).lower() != "released":
+        return {"source": None, "reason": "unavailable"}
+    source = resolve(licensed_registry().get(str(tmdb_id)), origins)
+    if source:
+        return {"source": source, "reason": "licensed_fallback"}
+    source = resolve(templated_url(tmdb_id, template_override), origins)
+    return {"source": source, "reason": "template" if source else "unavailable"}

@@ -1,0 +1,8 @@
+-r requirements.lock
+-r requirements-build.lock
+beautifulsoup4==4.15.0
+greenlet==3.5.6
+playwright==1.65.3
+soupsieve==4.1.4
+tinycss2==1.5.1
+webencodings==0.6.1

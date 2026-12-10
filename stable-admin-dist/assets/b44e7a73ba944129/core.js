@@ -1,0 +1,24 @@
+export const $=(root,selector)=>root.querySelector(selector);export function el(tag,cls="",text=""){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==null)node.textContent=text;return node;}
+export function template(markup){const t=document.createElement("template");t.innerHTML=markup;return t.content.firstElementChild;}
+export function button(label,action,cls="pill"){const b=el("button",cls,label);b.type="button";b.onclick=action;return b;}
+export function link(label,url,cls="pill"){const a=el("a",cls,label);a.href=url;return a;}
+export function select(name,options,value=""){const s=el("select","field");s.name=name;s.setAttribute("aria-label",name);for(const[v,label]of options)s.add(new Option(label,v));s.value=value;return s;}
+export function field(label,control){const wrap=el("label","field-label",label);control.setAttribute("aria-label",label);wrap.append(control);return wrap;}
+export const typeName={movie:"Movie",series:"TV Series",anime:"Anime"};export function state(title,message="",retry){const box=el("div","state");box.setAttribute("role",retry?"alert":"status");box.append(el("h2","",title));if(message)box.append(el("p","",message));if(retry)box.append(button("Try again",retry));return box;}
+export function toast(text){const box=el("div","notice",text);document.getElementById("notifications").append(box);setTimeout(()=>box.remove(),3200);}
+export let session=null;export function setSession(value){session=value;}
+export async function api(path,options={}){const{data,...rest}=options;const headers=new Headers(rest.headers);if(data!==undefined){headers.set("Content-Type","application/json");rest.body=JSON.stringify(data);}
+if(session&&rest.method&&rest.method!=="GET")
+headers.set("X-CSRF-Token",session.csrf);const response=await fetch("/api"+path,{...rest,headers});if(!response.ok){let detail=(await response.json().catch(()=>({}))).detail;if(Array.isArray(detail))
+detail=detail.map((e)=>e.loc.slice(1).join(".")+" "+e.msg).join(", ");const error=new Error(detail||"Request failed");error.status=response.status;throw error;}
+return response.json();}
+export function dialog(title,body){const d=el("dialog","panel-dialog");const head=el("div","dialog-head");head.append(el("h2","",title),button("Close",()=>d.close(),"pill small"),);d.setAttribute("aria-label",title);d.append(head,body);document.body.append(d);d.addEventListener("close",()=>d.remove(),{once:true});d.onclick=(e)=>{if(e.target===d)d.close();};d.showModal();return d;}
+export function confirmAction(title,text,act){const body=el("div","stack");body.append(el("p","",text));const controls=el("div","toolbar");body.append(controls);const d=dialog(title,body);controls.append(button("Cancel",()=>d.close()),button("Confirm",async(e)=>{e.currentTarget.disabled=true;try{await act();d.close();}catch(error){toast(error.message);d.close();}},"pill danger",),);}
+export function saved(key){try{return JSON.parse(localStorage.getItem("nx-"+key)||"[]").filter(Number.isSafeInteger).slice(0,200);}catch{return[];}}
+export function remember(key,id,toggle=false){const old=saved(key);const items=old.filter((x)=>x!==id);if(!toggle||!old.includes(id))items.unshift(id);localStorage.setItem("nx-"+key,JSON.stringify(items.slice(0,200)));if(toggle)
+toast(items.includes(id)?"Added to My List":"Removed from My List");}
+export function image(node,url,kind="poster"){node.hidden=!url;if(!url)return;node.decoding="async";node.src=url;const local=url.match(/^(\/artwork\/[a-f0-9]{64}\/)(\d+)\.webp$/);if(local){const max=Number(local[2]),sizes=kind==="poster"?[185,342,500,780]:[300,780,1280,1920];node.srcset=[...sizes.filter((w)=>w<max),max].map((w)=>local[1]+w+".webp "+w+"w").join(", ");node.sizes=kind==="poster"?"(min-width: 768px) 210px, 45vw":"100vw";}
+const tmdb=url.match(/^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|original)(\/[^/?#]+)$/,);if(tmdb){const widths=kind==="poster"?[185,342,500,780]:[300,780,1280];node.srcset=widths.map((w)=>"https://image.tmdb.org/t/p/w"+w+tmdb[1]+" "+w+"w").join(", ");node.sizes=kind==="poster"?"(min-width: 1600px) 210px, (min-width: 768px) 192px, 45vw":"100vw";}
+node.onerror=()=>{node.hidden=true;};}
+export async function share(id){const url=location.origin+"/title/"+id;try{if(navigator.share)await navigator.share({url});else{await navigator.clipboard.writeText(url);toast("Link copied");}}catch(e){if(e.name!=="AbortError")toast(e.message);}}
+export function pager(page,total,size,go){const wrap=el("div","pager"),pages=Math.max(1,Math.ceil(total/size));const prev=button("Previous",()=>go(page-1)),next=button("Next",()=>go(page+1));prev.disabled=page<=1;next.disabled=page>=pages;wrap.append(prev,el("span","",page+" / "+pages),next);return wrap;}

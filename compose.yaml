@@ -1,0 +1,42 @@
+name: netxstream-theme-staging
+x-app: &app
+  image: netxstream-theme-staging:v1
+  restart: unless-stopped
+  volumes:
+    - catalog:/app/data
+  environment:
+    NX_COOKIE_SECURE: ${NX_COOKIE_SECURE:-0}
+    TMDB_TOKEN: ${TMDB_TOKEN:-}
+    NX_APPROVED_EMBED_ORIGINS: ${NX_APPROVED_EMBED_ORIGINS:-}
+    NX_EMBED_TEMPLATE: ${NX_EMBED_TEMPLATE:-}
+    NX_LIVE_SEARCH: ${NX_LIVE_SEARCH:-1}
+    NX_ALLOW_ANY_EMBED: ${NX_ALLOW_ANY_EMBED:-1}
+    NX_LICENSED_MOVIE_SOURCES: ${NX_LICENSED_MOVIE_SOURCES:-}
+    TG_BOT_API: ${TG_BOT_API:-}
+    TG_SECRET: ${TG_SECRET:-}
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+services:
+  web:
+    <<: *app
+    build: .
+    ports:
+      - "127.0.0.1:8099:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/titles?size=1',timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  worker:
+    <<: *app
+    command: ["python", "-m", "backend.imports"]
+volumes:
+  catalog:

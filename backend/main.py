@@ -1,0 +1,273 @@
+import re
+import sqlite3
+import time
+from contextlib import asynccontextmanager
+from typing import Annotated
+import httpx
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from . import admin, artwork, auth, imports, live, refresh, tgfiles
+from .cache import public
+from .catalog import Filters, detail, listing, mixed, related
+from .db import ROOT, database, migrate
+from .playback import allow_any_embed, approved_origins, movie_playback
+
+
+@asynccontextmanager
+async def lifespan(app):
+    migrate()
+    yield
+
+
+app = FastAPI(
+    title="Net XStream",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+    lifespan=lifespan,
+)
+app.add_middleware(GZipMiddleware, minimum_size=700)
+app.include_router(auth.router)
+app.include_router(admin.router)
+app.include_router(imports.router)
+app.include_router(artwork.router)
+app.include_router(refresh.router)
+app.include_router(tgfiles.router)
+
+
+@app.middleware("http")
+async def headers(request: Request, call_next):
+    path = request.url.path
+    if request.method in ("POST", "PUT") and path not in (
+        "/api/admin/imports",
+        "/api/admin/artwork",
+    ):
+        # Read only up to the metadata limit, including chunked requests.
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 1024 * 1024:
+                return JSONResponse({"detail": "Request body too large"}, 413)
+            body.extend(chunk)
+        request._body = bytes(body)
+    response = await call_next(request)
+    csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https:; media-src https: 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    # The official trailer API is only allowed in public HTML documents.
+    public_html = (
+        response.status_code == 200
+        and response.headers.get("content-type", "").startswith("text/html")
+        and not (path == "/admin" or path.startswith(("/admin/", "/api/", "/assets/")))
+    )
+    if public_html:
+        csp = csp.replace("script-src 'self'", "script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/ https://s.ytimg.com/yts/")
+    if public_html:
+        # SPA navigation keeps the initial document CSP, so include approved frames on all public HTML.
+        frame_origins = sorted(set(["https://player.vimeo.com", "https://mega.nz", *approved_origins()]))
+        if allow_any_embed():
+            frame_origins = ["https:"]
+        csp = csp.replace("frame-src ", "frame-src " + " ".join(frame_origins) + " ")
+        if path.rstrip("/") == "/player":
+            csp = csp.replace("media-src https:", "media-src blob: https:")
+    tg_page = response.status_code == 200 and (path == "/tg" or path.startswith("/tg/"))
+    if tg_page:
+        # Telegram mini app page: the official SDK script, and Telegram Web (an iframe) may embed it.
+        csp = csp.replace("script-src 'self'", "script-src 'self' https://telegram.org", 1)
+        csp = csp.replace("frame-ancestors 'none'", "frame-ancestors https://web.telegram.org https://*.telegram.org")
+    response.headers.update(
+        {
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "strict-origin-when-cross-origin" if public_html else "no-referrer",
+            "X-Frame-Options": "DENY",
+            "Content-Security-Policy": csp,
+            "Cache-Control": "public,max-age=31536000,immutable"
+            if path.startswith(("/assets/", "/artwork/"))
+            and response.status_code == 200
+            else ("private,no-store" if path.startswith("/api/admin") or path.endswith("/playback") else "no-cache"),
+        }
+    )
+    if tg_page and "X-Frame-Options" in response.headers:
+        del response.headers["X-Frame-Options"]
+    return response
+
+
+@app.exception_handler(sqlite3.IntegrityError)
+async def conflict(request, exc):
+    return JSONResponse({"detail": "Duplicate identifier or invalid relationship"}, 409)
+
+
+@app.exception_handler(ValueError)
+async def invalid(request, exc):
+    return JSONResponse({"detail": str(exc)[:300]}, 422)
+
+
+@app.get("/api/home")
+def home(request: Request):
+    def render(db):
+        sections = []
+        for s in db.execute(
+            "SELECT * FROM sections WHERE visible=1 ORDER BY position,id"
+        ):
+            if s["source"] in ("group", "upcoming", "india_hindi", "india_south", "india_series"):
+                result = listing(db, Filters(size=s["maximum"]), section=s, home=True)
+            else:
+                result = mixed(db, s, s["maximum"])
+            sections.append(dict(s) | result)
+        return {"sections": sections, "settings": admin.settings(db)}
+
+    return public(request, render)
+
+
+@app.get("/api/titles")
+def titles(request: Request, f: Annotated[Filters, Query()]):
+    if f.q and f.page == 1:
+        live.search_through(f.q)
+    return public(request, lambda db: listing(db, f))
+
+
+@app.get("/api/titles/{entry}/playback")
+def playback(entry: int):
+    with database() as db:
+        return JSONResponse(movie_playback(detail(db, entry, True), admin.settings(db).get("embed_template", "")), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/titles/{entry}/related")
+def recommendations(entry: int, request: Request):
+    return public(request, lambda db: related(db, entry))
+
+
+@app.get("/api/titles/{entry}")
+def title(entry: int, request: Request):
+    live.enrich(entry)
+    return public(
+        request,
+        lambda db: (
+            detail(db, entry, True)
+            | {"countdown_enabled": admin.settings(db)["countdown_enabled"]}
+        ),
+    )
+
+
+_MEGA_CACHE = {}
+
+
+@app.get("/api/mega/folder")
+def mega_folder(h: str = ""):
+    """List a public MEGA folder by handle. The decryption key never reaches the server."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8}", h):
+        return JSONResponse({"error": "Invalid MEGA folder link."}, status_code=400)
+    hit = _MEGA_CACHE.get(h)
+    if hit and time.time() - hit[0] < 300:
+        return JSONResponse(hit[1], headers={"Cache-Control": "no-store"})
+    code = None
+    for attempt in range(4):
+        try:
+            r = httpx.post(
+                "https://g.api.mega.co.nz/cs",
+                params={"id": attempt + 1, "n": h},
+                json=[{"a": "f", "c": 1, "r": 1}],
+                timeout=12,
+                follow_redirects=False,
+            )
+            data = r.json()
+        except (httpx.TransportError, ValueError):
+            time.sleep(0.5 * (attempt + 1))
+            continue
+        if isinstance(data, list) and data:
+            data = data[0]
+        if isinstance(data, int):
+            code = data
+            if data == -3:
+                time.sleep(0.5 * (attempt + 1))
+                continue
+            break
+        if isinstance(data, dict) and isinstance(data.get("f"), list):
+            keep = ("h", "p", "t", "a", "k", "s", "ts")
+            nodes = [{k: n[k] for k in keep if k in n} for n in data["f"][:5000]]
+            body = {"nodes": nodes}
+            if len(_MEGA_CACHE) > 64:
+                _MEGA_CACHE.clear()
+            _MEGA_CACHE[h] = (time.time(), body)
+            return JSONResponse(body, headers={"Cache-Control": "no-store"})
+        break
+    if code in (-9, -2):
+        return JSONResponse({"error": "MEGA folder not found or removed."}, status_code=404)
+    return JSONResponse({"error": "Could not read the MEGA folder. Try again."}, status_code=502)
+
+
+@app.get("/api/site")
+def site(request: Request):
+    return public(request, admin.settings)
+
+
+@app.get("/api/filters")
+def filters(request: Request):
+    return public(
+        request,
+        lambda db: {
+            "years": [
+                r[0]
+                for r in db.execute(
+                    "SELECT DISTINCT year FROM titles WHERE status='published' AND year IS NOT NULL ORDER BY year DESC"
+                )
+            ],
+            "genres": [
+                r[0]
+                for r in db.execute(
+                    "SELECT DISTINCT value FROM titles,json_each(metadata,'$.genres') WHERE status='published' ORDER BY value LIMIT 500"
+                )
+            ],
+        },
+    )
+
+
+app.mount(
+    "/assets",
+    StaticFiles(directory=ROOT / "dist/assets", check_dir=False),
+    name="assets",
+)
+
+
+@app.get("/{route:path}", include_in_schema=False)
+def shell(route: str):
+    legacy = re.fullmatch(r"(movie|tv|anime)/([1-9][0-9]{0,9})", route)
+    if legacy:
+        media = {"tv": "series"}.get(legacy[1], legacy[1])
+        with database() as db:
+            row = db.execute(
+                "SELECT id FROM titles WHERE status='published' AND media_type=? AND tmdb_id=?",
+                (media, int(legacy[2])),
+            ).fetchone()
+        if row:
+            return RedirectResponse(f"/title/{row[0]}", status_code=307)
+        raise HTTPException(404, "Title not found")
+    normalized = route.rstrip("/")
+    if normalized == "admin" or re.fullmatch(r"admin/(?:dashboard|movies|series|anime|titles|import|collections|homepage|categories|sources|settings|imports|audit|login|resources)", normalized):
+        return FileResponse(ROOT / "dist/admin.html")
+    old = re.fullmatch(r"(title|watch)/([1-9][0-9]{0,9})", normalized)
+    if old:
+        with database() as db:
+            entry = detail(db, int(old[2]), True)
+        kind = {"series":"tv"}.get(entry["media_type"], entry["media_type"])
+        target = f"/{kind}/nx{entry['id']}"
+        if old[1] == "watch":
+            target = {"anime": f"/watch/anime/nx{entry['id']}", "tv": f"/watch/nx{entry['id']}/1/1"}.get(kind, f"/watch/nx{entry['id']}")
+        return RedirectResponse(target)
+    pages = {
+        "",
+        "movies",
+        "tv",
+        "anime",
+        "browse",
+        "player",
+        "my-list",
+        "history",
+        "search",
+        "404",
+    }
+    if route.rstrip("/") not in pages and not re.fullmatch(
+        r"(?:movie|tv|anime|watch)/nx[1-9][0-9]*(?:/[0-9]+/[0-9]+)?|watch/anime/nx[1-9][0-9]*(?:/[0-9]+)?",
+        route,
+    ):
+        raise HTTPException(404, "Not found")
+    return FileResponse(ROOT / "dist/index.html")

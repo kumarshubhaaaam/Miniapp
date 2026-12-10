@@ -1,0 +1,11 @@
+*
+!backend/
+!backend/**
+!public/
+!public/**
+!stable-admin-dist/
+!stable-admin-dist/**
+!tools/
+!tools/build.py
+!requirements*.lock
+**/__pycache__/

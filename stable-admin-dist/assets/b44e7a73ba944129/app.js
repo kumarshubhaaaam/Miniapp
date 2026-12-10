@@ -1,0 +1,1 @@
+import{state}from"./core.js";const root=document.getElementById("root");try{if(location.pathname.split("/")[1]==="admin"){const admin=await import("./admin/app.js");await admin.start(root);}else{const site=await import("./pages/site.js");await site.start(root);}}catch(error){root.replaceChildren(state("Unable to load Net XStream",error.message,()=>location.reload()),);}
