@@ -62,3 +62,16 @@ html,body{background:#08080b}
 @media(max-width:950px){.nx-footer-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.nx-footer-brand{grid-column:1/-1}}
 @media(max-width:600px){.nx-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}.nx-footer-panel{border-radius:24px;padding:20px}.nx-footer-nav{gap:10px}}
 @media(max-width:320px){.nx-footer-grid{grid-template-columns:minmax(0,1fr)}.nx-footer-panel{padding:15px}.nx-footer-heading{letter-spacing:.1em}}
+
+/* Search focus belongs to the rounded shell, not the rectangular input. */
+.nx-search-form{align-items:center;min-width:0;transition:box-shadow .18s,border-color .18s}
+.nx-search-form:focus-within{border-color:var(--color-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-accent) 55%,transparent)}
+.nx-search-form .nx-search-input:focus,.nx-search-form .nx-search-input:focus-visible{outline:none!important;box-shadow:none!important;border-color:transparent!important}
+.nx-search-form .nx-search-input{border-radius:999px;min-height:40px}
+.nx-search-form button{flex-shrink:0}
+/* Keep the parent overlay in the fullscreen top layer; do not relax iframe sandbox. */
+.nx-watch-managed-fullscreen:fullscreen{width:100%;height:100%;max-width:none;max-height:none;aspect-ratio:auto;border-radius:0;background:#000;display:block}
+.nx-watch-managed-fullscreen:fullscreen .nx-watch-media{height:calc(100% - 48px)}
+.nx-watch-fullscreen-bar{position:absolute;bottom:0;left:0;right:0;height:48px;display:flex;align-items:center;justify-content:center;background:#08080b;z-index:3}
+.nx-watch-managed-fullscreen:fullscreen .nx-watch-notice{bottom:52px}
+.nx-watch-managed-fullscreen:fullscreen .nx-watch-wait{bottom:60px}

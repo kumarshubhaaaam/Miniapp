@@ -16,14 +16,19 @@ function blocksInlineShare(url){
 }
 function EmbedPlayer({source,alternate,onAlternate}){
  const [state,setState]=R.useState('loading'),[retry,setRetry]=R.useState(0);
+ const screen=R.useRef(null),[full,setFull]=R.useState(false),[fullError,setFullError]=R.useState('');
+ const managed=blocksInlineShare(source.url);
+ R.useEffect(()=>{const sync=()=>setFull(document.fullscreenElement===screen.current);document.addEventListener('fullscreenchange',sync);return()=>document.removeEventListener('fullscreenchange',sync)},[]);
+ const toggleFull=async()=>{setFullError('');try{if(document.fullscreenElement===screen.current){await document.exitFullscreen()}else if(screen.current?.requestFullscreen){await screen.current.requestFullscreen()}else{setFullError('Fullscreen is not supported in this browser.')}}catch{setFullError('Fullscreen is unavailable in this browser.')}};
  R.useEffect(()=>{const t=setTimeout(()=>setState(v=>v==='loading'?'slow':v),12000);return()=>clearTimeout(t)},[source.url,retry]);
  const reload=()=>{setState('loading');setRetry(v=>v+1)};
- return hs(J.Fragment,{children:[hs('div',{className:'nx-watch-screen',children:[
-  h('iframe',{key:retry,title:'Video player',src:source.url,sandbox:'allow-scripts allow-same-origin allow-presentation',referrerPolicy:'strict-origin-when-cross-origin',allow:"autoplay; encrypted-media; fullscreen; picture-in-picture; web-share 'none'",allowFullScreen:true,loading:'eager',className:'nx-watch-media',onLoad:()=>setState('loaded'),onError:()=>setState('error')}),
-  blocksInlineShare(source.url)?h('div',{className:'nx-watch-share-shield','aria-hidden':true,onPointerDown:e=>{e.preventDefault();e.stopPropagation()},onClick:e=>{e.preventDefault();e.stopPropagation()}}):null,
+ return hs(J.Fragment,{children:[hs('div',{ref:screen,className:'nx-watch-screen'+(managed?' nx-watch-managed-fullscreen':''),children:[
+  h('iframe',{key:retry,title:'Video player',src:source.url,sandbox:'allow-scripts allow-same-origin allow-presentation',referrerPolicy:'strict-origin-when-cross-origin',allow:managed?"autoplay; encrypted-media; fullscreen 'none'; picture-in-picture; web-share 'none'":"autoplay; encrypted-media; fullscreen; picture-in-picture; web-share 'none'",allowFullScreen:!managed,loading:'eager',className:'nx-watch-media',onLoad:()=>setState('loaded'),onError:()=>setState('error')}),
+  managed?h('div',{className:'nx-watch-share-shield','aria-hidden':true,onPointerDown:e=>{e.preventDefault();e.stopPropagation()},onClick:e=>{e.preventDefault();e.stopPropagation()}}):null,
+  managed&&full?h('div',{className:'nx-watch-fullscreen-bar',children:h('button',{className:'btn-glass nx-watch-action',onClick:toggleFull,children:'Exit fullscreen'})}):null,
   state==='loading'?h('div',{className:'nx-watch-wait',role:'status',children:'Loading player…'}):null,
   state==='slow'||state==='error'?hs('div',{className:'nx-watch-notice',role:'status',children:[h('p',{children:'The player is taking longer than expected. The provider may restrict embedding.'}),h('button',{className:'btn-glass nx-watch-action',onClick:reload,children:'Retry'}),alternate?h('button',{className:'btn-glass nx-watch-action',onClick:onAlternate,children:'Try '+alternate}):null]}):null]}),
-  hs('div',{className:'nx-watch-controls',children:[h('span',{className:'nx-watch-help',children:'If the video does not start, try reloading the player.'}),h('button',{className:'btn-glass nx-watch-action',onClick:reload,children:'Reload player'})]})]});
+  hs('div',{className:'nx-watch-controls',children:[h('span',{className:'nx-watch-help',children:'If the video does not start, try reloading the player.'}),h('button',{className:'btn-glass nx-watch-action',onClick:reload,children:'Reload player'}),managed?h('button',{className:'btn-glass nx-watch-action',onClick:toggleFull,disabled:!document.fullscreenEnabled,children:'Fullscreen'}):null,fullError?h('span',{className:'nx-watch-help',role:'status',children:fullError}):null]})]});
 }
 function Players({sources,title,season,episode}){
  const [selected,setSelected]=R.useState(null);
