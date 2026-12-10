@@ -80,7 +80,7 @@ export default function NetXPlayerPage() {
     setStatus(
       s.kind === "direct"
         ? "Loading video…"
-        : "Player opened. If the provider blocks embedding, use the open link.",
+        : "Player opened. If it stays blank, the provider may block embedding. Use Open in new tab.",
     );
     if (s.kind === "direct")
       timer.current = setTimeout(() => {
@@ -274,12 +274,12 @@ export default function NetXPlayerPage() {
                       hs("div", {
                         className: "nx-pl-actions",
                         children: [
-                          source.open
+                          source.kind === "embed"
                             ? h("a", {
-                                href: source.open,
+                                href: source.open || source.url,
                                 target: "_blank",
                                 rel: "noopener noreferrer",
-                                children: "Open in MEGA",
+                                children: "Open in new tab",
                               })
                             : null,
                           h("button", { type: "button", onClick: reset, children: "Close" }),
@@ -324,8 +324,8 @@ export default function NetXPlayerPage() {
               status
                 ? h("p", {
                     className: error
-                      ? "nx-player-status nx-player-error"
-                      : "nx-player-status",
+                      ? "nx-pl-status nx-pl-error"
+                      : "nx-pl-status",
                     role: error ? "alert" : "status",
                     children: status,
                   })

@@ -1,4 +1,7 @@
 export default `
+.nx-player-page.nx-player-page{padding-top:calc(var(--nav-h) + clamp(20px,3vw,40px))}
+.nx-pl-status{margin:0;min-width:0;font-size:13px;line-height:1.5;padding:10px 12px;border-radius:12px;background:#171c25;color:#a9cfff;overflow-wrap:anywhere;word-break:break-word}
+.nx-pl-status.nx-pl-error{color:#ffc0b7;background:#291c1c}
 .nx-player-page .nx-pl-card{min-width:0;background:#101015;border:1px solid rgba(255,255,255,.09);border-radius:24px;overflow:hidden}
 .nx-player-page .nx-player-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:980px}
 .nx-pl-form{display:grid;gap:12px;padding:clamp(16px,3vw,26px)}

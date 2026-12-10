@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var el = { title: $("title"), meta: $("meta"), action: $("action"), msg: $("msg"), again: $("again"), card: $("card"), eyebrow: $("eyebrow") };
+  var el = { title: $("title"), meta: $("meta"), action: $("action"), msg: $("msg"), again: $("again"), card: $("card"), eyebrow: $("eyebrow"), types: $("types") };
   var BG = "#08080b";                                  // the site canvas colour (same dark theme whatever Telegram theme is set)
   var tg = window.Telegram && window.Telegram.WebApp;
   var TOKEN_RE = /^[A-Za-z0-9_-]{6,64}$/;
@@ -48,11 +48,50 @@
   }
   function plural(n) { return n + (n === 1 ? " file" : " files"); }
 
-  function fail(title, text) { setState("bad", "Error"); el.title.textContent = title; el.meta.textContent = ""; button(null); say(text, "bad"); }
+  // per-type chips (Videos / Images / Audio / Other); icons are the same lucide shapes the site uses, built with the DOM (no innerHTML)
+  var TYPE_ICONS = {
+    video: [["path", { d: "m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" }], ["rect", { x: 2, y: 6, width: 14, height: 12, rx: 2 }]],
+    image: [["rect", { x: 3, y: 3, width: 18, height: 18, rx: 2 }], ["circle", { cx: 9, cy: 9, r: 2 }], ["path", { d: "m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" }]],
+    audio: [["path", { d: "M9 18V5l12-2v13" }], ["circle", { cx: 6, cy: 18, r: 3 }], ["circle", { cx: 18, cy: 16, r: 3 }]],
+    other: [["path", { d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" }], ["path", { d: "M14 2v4a2 2 0 0 0 2 2h4" }]]
+  };
+  var TYPE_LABELS = { video: ["Video", "Videos"], image: ["Image", "Images"], audio: ["Audio", "Audio"], other: ["Other", "Other"] };
+  function typeIcon(kind) {
+    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    var base = { viewBox: "0 0 24 24", width: 16, height: 16, fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" };
+    Object.keys(base).forEach(function (k) { svg.setAttribute(k, base[k]); });
+    TYPE_ICONS[kind].forEach(function (p) {
+      var node = document.createElementNS(NS, p[0]);
+      Object.keys(p[1]).forEach(function (k) { node.setAttribute(k, p[1][k]); });
+      svg.appendChild(node);
+    });
+    return svg;
+  }
+  function showTypes(types) {
+    var box = el.types;
+    if (!box) return;
+    while (box.firstChild) box.removeChild(box.firstChild);
+    var shown = 0;
+    ["video", "image", "audio", "other"].forEach(function (k) {
+      var n = types && Number(types[k]);
+      if (!(n > 0)) return;
+      var chip = document.createElement("span"), count = document.createElement("b"), label = document.createElement("span");
+      chip.className = "chip";
+      count.textContent = String(n);
+      label.textContent = TYPE_LABELS[k][n === 1 ? 0 : 1];
+      chip.appendChild(typeIcon(k)); chip.appendChild(count); chip.appendChild(label);
+      box.appendChild(chip);
+      shown++;
+    });
+    box.hidden = !shown;
+  }
+
+  function fail(title, text) { showTypes(null); setState("bad", "Error"); el.title.textContent = title; el.meta.textContent = ""; button(null); say(text, "bad"); }
 
   function ready() {
     el.title.textContent = info.label || "Your files are ready";
     el.meta.textContent = plural(info.count) + " waiting";
+    showTypes(info.types);
     el.again.hidden = true;
     setState("ready", "Ready");
     if (!initData) {                                    // opened in a normal browser, not inside Telegram

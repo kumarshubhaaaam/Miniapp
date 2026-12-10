@@ -23,17 +23,23 @@ button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cu
 .word span{color:var(--accent)}
 
 /* card = site "glass-strong" panel */
-.stage{flex:1;display:flex;align-items:center;justify-content:center;padding:0 0 24px}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;padding:calc(var(--top) + 16px) 0 24px}
 .card{width:100%;max-width:420px;min-width:0;text-align:center;padding:28px 20px 22px;border-radius:24px;background:#0f0f15d1;border:1px solid var(--line-2);
   box-shadow:var(--glass-hi),0 30px 80px #0009;-webkit-backdrop-filter:blur(40px) saturate(160%);backdrop-filter:blur(40px) saturate(160%);animation:fx-rise .7s var(--ease-glass) both}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card{background:#131318}}
 .badge{position:relative;width:56px;height:56px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;background:#ffffff12;border:1px solid var(--line);box-shadow:var(--glass-hi);color:var(--accent)}
 .ic{display:none}
+.badge .ic-ready{width:56px;height:56px}
+[data-state=ready] .badge{background:none;border:0;box-shadow:none}
 [data-state=ready] .ic-ready,[data-state=ok] .ic-ok,[data-state=warn] .ic-warn,[data-state=bad] .ic-bad{display:block}
 [data-state=ok] .badge{color:var(--ok)}[data-state=warn] .badge{color:var(--warn)}[data-state=bad] .badge{color:var(--bad)}
 .eyebrow{margin:0 0 6px;min-height:1.5em;font-size:12px;line-height:1.5;font-weight:800;text-transform:uppercase;letter-spacing:.14em;color:var(--faint)}
 h1{margin:0 0 6px;font:800 24px/1.15 var(--font-display);letter-spacing:-.03em;font-stretch:90%;overflow-wrap:anywhere}
 .meta{margin:0 0 22px;min-height:1.5em;font-size:14px;line-height:1.43;color:var(--muted)}
+.types{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:-10px 0 22px}
+.chip{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:9999px;background:#ffffff12;border:1px solid var(--line);box-shadow:var(--glass-hi);color:var(--fg);font-size:14px;font-weight:700;line-height:1;white-space:nowrap}
+.chip svg{flex:none;width:16px;height:16px;color:var(--accent)}
+.chip b{font-weight:800}
 .msg{margin:14px 0 0;min-height:1.43em;font-size:14px;line-height:1.43;color:var(--muted);overflow-wrap:anywhere}
 .msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}.msg.warn{color:var(--warn)}
 [data-state=warn] .msg{color:var(--warn)}
@@ -57,7 +63,7 @@ h1{margin:0 0 6px;font:800 24px/1.15 var(--font-display);letter-spacing:-.03em;f
 .sk-badge{display:none}
 [data-state=loading] .sk-badge{display:block}
 [data-state=loading] .sk-lines{display:block}
-[data-state=loading] #title,[data-state=loading] #meta,[data-state=loading] .eyebrow,[data-state=loading] .msg{display:none}
+[data-state=loading] #title,[data-state=loading] #meta,[data-state=loading] .types,[data-state=loading] .eyebrow,[data-state=loading] .msg{display:none}
 
 @keyframes fx-rise{0%{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes fx-shimmer{0%{background-position:150% 0}to{background-position:-50% 0}}
