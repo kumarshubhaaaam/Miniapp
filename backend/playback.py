@@ -44,12 +44,30 @@ def embed_template(override=""):
     return ""
 
 
-def templated_url(tmdb_id, override=""):
+IMDB_ID = re.compile(r"tt[0-9]{7,12}")
+
+
+def imdb_template(override=""):
+    """Optional movie player link that uses the IMDb ID. Priority: admin setting > NX_IMDB_EMBED_TEMPLATE env > none."""
+    for value in (override, os.getenv("NX_IMDB_EMBED_TEMPLATE", "")):
+        value = (value or "").strip()
+        if "{imdb_id}" in value and parsed_https(value.replace("{imdb_id}", "tt1234567")):
+            return value
+    return ""
+
+
+def templated_url(tmdb_id, override="", imdb_id=None, imdb_override=""):
+    """IMDb link first (when it is set and the title has an IMDb ID), otherwise the TMDB link."""
+    template = imdb_template(imdb_override)
+    if template and isinstance(imdb_id, str) and IMDB_ID.fullmatch(imdb_id):
+        return template.replace("{imdb_id}", imdb_id)
     template = embed_template(override)
-    return template.replace("{tmdb_id}", str(tmdb_id)) if template else None
+    if template and isinstance(tmdb_id, int) and tmdb_id > 0:
+        return template.replace("{tmdb_id}", str(tmdb_id))
+    return None
 
 
-def approved_origins(template_override=""):
+def approved_origins(template_override="", imdb_override=""):
     result = []
     for value in os.getenv("NX_APPROVED_EMBED_ORIGINS", "").split(",")[:32]:
         value = value.strip()
@@ -59,6 +77,11 @@ def approved_origins(template_override=""):
     template = embed_template(template_override)
     if template:
         origin = "https://" + parsed_https(template.replace("{tmdb_id}", "1")).hostname
+        if origin not in result:
+            result.append(origin)
+    template = imdb_template(imdb_override)
+    if template:
+        origin = "https://" + parsed_https(template.replace("{imdb_id}", "tt1234567")).hostname
         if origin not in result:
             result.append(origin)
     return result
@@ -96,7 +119,7 @@ def licensed_registry():
         return {}
 
 
-def movie_playback(row, template_override=""):
+def movie_playback(row, template_override="", imdb_override=""):
     if row.get("media_type") != "movie" or row.get("status") != "published" or row.get("upcoming"):
         return {"source": None, "reason": "unavailable"}
     date = row.get("effective_release") or row.get("release_date")
@@ -105,19 +128,24 @@ def movie_playback(row, template_override=""):
         return {"source": None, "reason": "unavailable"}
     if not date and str(row.get("release_status", "")).upper() in {"PLANNED", "UPCOMING", "IN PRODUCTION", "NOT_YET_RELEASED"}:
         return {"source": None, "reason": "unavailable"}
-    origins = approved_origins(template_override)
+    origins = approved_origins(template_override, imdb_override)
     raw = row.get("playback_url")
     if raw:
         if isinstance(row.get("tmdb_id"), int):
             raw = raw.replace("{tmdb_id}", str(row["tmdb_id"]))
+        if isinstance(row.get("imdb_id"), str) and IMDB_ID.fullmatch(row["imdb_id"]):
+            raw = raw.replace("{imdb_id}", row["imdb_id"])
         source = resolve(raw, origins)
         return {"source": source, "reason": "manual" if source else "unsupported"}
     # A registry is a list of individually cleared works, not a blanket provider fallback.
     tmdb_id = row.get("tmdb_id")
-    if not isinstance(tmdb_id, int) or tmdb_id <= 0 or not date and str(row.get("release_status", "")).lower() != "released":
+    imdb_id = row.get("imdb_id")
+    has_tmdb = isinstance(tmdb_id, int) and tmdb_id > 0
+    has_imdb = isinstance(imdb_id, str) and bool(IMDB_ID.fullmatch(imdb_id))
+    if not (has_tmdb or has_imdb) or not date and str(row.get("release_status", "")).lower() != "released":
         return {"source": None, "reason": "unavailable"}
-    source = resolve(licensed_registry().get(str(tmdb_id)), origins)
+    source = resolve(licensed_registry().get(str(tmdb_id)), origins) if has_tmdb else None
     if source:
         return {"source": source, "reason": "licensed_fallback"}
-    source = resolve(templated_url(tmdb_id, template_override), origins)
+    source = resolve(templated_url(tmdb_id if has_tmdb else None, template_override, imdb_id if has_imdb else None, imdb_override), origins)
     return {"source": source, "reason": "template" if source else "unavailable"}

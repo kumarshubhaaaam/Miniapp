@@ -235,6 +235,17 @@ class Settings(Model):
     discord_url: URL = ""
     social_url: URL = ""
     embed_template: str = Field(default="", max_length=500)
+    imdb_embed_template: str = Field(default="", max_length=500)
+
+    @field_validator("imdb_embed_template")
+    @classmethod
+    def check_imdb_embed_template(cls, value):
+        value = value.strip()
+        if value:
+            if "{imdb_id}" not in value:
+                raise ValueError("Include {imdb_id}, e.g. https://example.com/{imdb_id}")
+            https_url(value.replace("{imdb_id}", "tt1234567"))
+        return value
 
     @field_validator("embed_template")
     @classmethod

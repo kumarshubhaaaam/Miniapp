@@ -131,7 +131,8 @@ def titles(request: Request, f: Annotated[Filters, Query()]):
 @app.get("/api/titles/{entry}/playback")
 def playback(entry: int):
     with database() as db:
-        return JSONResponse(movie_playback(detail(db, entry, True), admin.settings(db).get("embed_template", "")), headers={"Cache-Control": "no-store"})
+        cfg = admin.settings(db)
+        return JSONResponse(movie_playback(detail(db, entry, True), cfg.get("embed_template", ""), cfg.get("imdb_embed_template", "")), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/titles/{entry}/related")
