@@ -67,7 +67,14 @@ def templated_url(tmdb_id, override="", imdb_id=None, imdb_override=""):
     return None
 
 
-def approved_origins(template_override="", imdb_override=""):
+def normalized_primary_base(value):
+    if not isinstance(value, str) or len(value) > 500 or any(c in value for c in "?#{}"):
+        return ""
+    base = value.strip().rstrip("/")
+    return base if parsed_https(base) else ""
+
+
+def approved_origins(template_override="", imdb_override="", primary_embed_base=""):
     result = []
     for value in os.getenv("NX_APPROVED_EMBED_ORIGINS", "").split(",")[:32]:
         value = value.strip()
@@ -82,6 +89,11 @@ def approved_origins(template_override="", imdb_override=""):
     template = imdb_template(imdb_override)
     if template:
         origin = "https://" + parsed_https(template.replace("{imdb_id}", "tt1234567")).hostname
+        if origin not in result:
+            result.append(origin)
+    base = normalized_primary_base(primary_embed_base)
+    if base:
+        origin = "https://" + urlsplit(base).hostname
         if origin not in result:
             result.append(origin)
     return result
@@ -119,16 +131,29 @@ def licensed_registry():
         return {}
 
 
-def movie_playback(row, template_override="", imdb_override=""):
+def playback_result(candidates=(), reason="unavailable"):
+    sources = []
+    first = None
+    for candidate_reason, source in candidates:
+        if source and not any(s["url"] == source["url"] for s in sources):
+            if first is None:
+                first, reason = source, candidate_reason
+            sources.append(source | {"label": f"Server {len(sources) + 1}"})
+    return {"source": first, "reason": reason, "sources": sources}
+
+
+def movie_playback(row, template_override="", imdb_override="", primary_embed_base=""):
     if row.get("media_type") != "movie" or row.get("status") != "published" or row.get("upcoming"):
-        return {"source": None, "reason": "unavailable"}
+        return playback_result()
     date = row.get("effective_release") or row.get("release_date")
     today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()
     if date and date > today:
-        return {"source": None, "reason": "unavailable"}
+        return playback_result()
     if not date and str(row.get("release_status", "")).upper() in {"PLANNED", "UPCOMING", "IN PRODUCTION", "NOT_YET_RELEASED"}:
-        return {"source": None, "reason": "unavailable"}
-    origins = approved_origins(template_override, imdb_override)
+        return playback_result()
+    base = normalized_primary_base(primary_embed_base)
+    origins = approved_origins(template_override, imdb_override, base)
+    candidates = []
     raw = row.get("playback_url")
     if raw:
         if isinstance(row.get("tmdb_id"), int):
@@ -136,16 +161,26 @@ def movie_playback(row, template_override="", imdb_override=""):
         if isinstance(row.get("imdb_id"), str) and IMDB_ID.fullmatch(row["imdb_id"]):
             raw = raw.replace("{imdb_id}", row["imdb_id"])
         source = resolve(raw, origins)
-        return {"source": source, "reason": "manual" if source else "unsupported"}
+        if not source:
+            return playback_result(reason="unsupported")
+        candidates.append(("manual", source))
+        if not base:
+            return playback_result(candidates)
     # A registry is a list of individually cleared works, not a blanket provider fallback.
     tmdb_id = row.get("tmdb_id")
     imdb_id = row.get("imdb_id")
     has_tmdb = isinstance(tmdb_id, int) and tmdb_id > 0
     has_imdb = isinstance(imdb_id, str) and bool(IMDB_ID.fullmatch(imdb_id))
     if not (has_tmdb or has_imdb) or not date and str(row.get("release_status", "")).lower() != "released":
-        return {"source": None, "reason": "unavailable"}
+        return playback_result(candidates)
+    if base:
+        if has_imdb:
+            candidates.append(("primary", resolve(f"{base}/{imdb_id}", origins)))
+        candidates.append(("template", resolve(templated_url(tmdb_id, template_override), origins)))
+        if any(source for _, source in candidates):
+            return playback_result(candidates)
     source = resolve(licensed_registry().get(str(tmdb_id)), origins) if has_tmdb else None
     if source:
-        return {"source": source, "reason": "licensed_fallback"}
+        return playback_result([("licensed_fallback", source)])
     source = resolve(templated_url(tmdb_id if has_tmdb else None, template_override, imdb_id if has_imdb else None, imdb_override), origins)
-    return {"source": source, "reason": "template" if source else "unavailable"}
+    return playback_result([("template", source)])

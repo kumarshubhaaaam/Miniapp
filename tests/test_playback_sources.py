@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
+from backend.auth import provision
 from backend.playback import approved_origins, movie_playback, resolve
 from backend.db import database
 from backend.catalog import save
@@ -11,7 +12,9 @@ from backend.models import Title
 class PlaybackTests(unittest.TestCase):
     def setUp(self):
         self.row = dict(media_type='movie',status='published',upcoming=False,tmdb_id=101,release_date='2000-01-01',playback_url='')
-        self.env = patch.dict(os.environ, {'NX_APPROVED_EMBED_ORIGINS':'https://video.example.org', 'NX_LICENSED_MOVIE_SOURCES':'{"101":"https://video.example.org/embed/demo"}'})
+        self.base = 'https://primary.example.org'
+        self.tmdb = 'https://secondary.example.org/{tmdb_id}'
+        self.env = patch.dict(os.environ, {'NX_ALLOW_ANY_EMBED':'0', 'NX_EMBED_TEMPLATE':self.tmdb, 'NX_IMDB_EMBED_TEMPLATE':'', 'NX_APPROVED_EMBED_ORIGINS':'https://video.example.org', 'NX_LICENSED_MOVIE_SOURCES':'{"101":"https://video.example.org/embed/demo"}'})
         self.env.start()
         self.addCleanup(self.env.stop)
 
@@ -20,12 +23,13 @@ class PlaybackTests(unittest.TestCase):
         self.assertEqual(movie_playback(self.row | {'playback_url':'https://media.example.org/demo.mp4'})['source']['kind'], 'direct')
 
     def test_manual_unsupported_not_replaced(self):
-        self.assertEqual(movie_playback(self.row | {'playback_url':'https://unknown.example.org/embed/demo'}), {'source':None,'reason':'unsupported'})
+        for base in ('', self.base):
+            self.assertEqual(movie_playback(self.row | {'playback_url':'https://unknown.example.org/embed/demo'}, primary_embed_base=base), {'source':None,'reason':'unsupported','sources':[]})
 
     def test_cleared_movie_fallback(self):
         self.assertEqual(movie_playback(self.row)['reason'], 'licensed_fallback')
         self.assertEqual(movie_playback(self.row)['source']['url'],'https://video.example.org/embed/demo')
-        self.assertIsNone(movie_playback(self.row | {'tmdb_id':102})['source'])
+        self.assertEqual(movie_playback(self.row | {'tmdb_id':102})['source']['url'], self.tmdb.replace('{tmdb_id}', '102'))
         self.assertIsNone(movie_playback(self.row | {'tmdb_id':None})['source'])
 
     def test_unreleased_draft_and_other_media(self):
@@ -34,7 +38,7 @@ class PlaybackTests(unittest.TestCase):
 
     def test_origin_validation(self):
         with patch.dict(os.environ,{'NX_APPROVED_EMBED_ORIGINS':'https://video.example.org,https://bad.example.org/path,https://bad.example.org;script-src,https://127.0.0.1,https://user@example.org,https://foo.local,https://video.example.org'}):
-            self.assertEqual(approved_origins(),['https://video.example.org'])
+            self.assertEqual(approved_origins(),['https://video.example.org', 'https://secondary.example.org'])
         for url in ('javascript:alert(1)','http://video.example.org/embed/demo','https://video.example.org.evil.org/embed/demo','https://video.example.org@evil.org/embed/demo','https://video.example.org:8443/embed/demo','https://127.0.0.1/file.mp4','https://foo.local/file.mp4'):
             self.assertIsNone(resolve(url, approved_origins()))
 
@@ -44,26 +48,63 @@ class PlaybackTests(unittest.TestCase):
 
     def test_bad_registry_fails_closed(self):
         with patch.dict(os.environ,{'NX_LICENSED_MOVIE_SOURCES':'{bad'}):
-            self.assertIsNone(movie_playback(self.row)['source'])
+            self.assertEqual(movie_playback(self.row)['reason'], 'template')
+
+    def test_server_order_and_duplicates(self):
+        row = self.row | {'imdb_id':'tt4154664'}
+        primary, secondary = self.base + '/tt4154664', self.tmdb.replace('{tmdb_id}', '101')
+        manual = 'https://media.example.org/movie.mp4'
+        for override, expected in [('', [primary, secondary]), (manual, [manual, primary, secondary]), (primary, [primary, secondary])]:
+            result = movie_playback(row | {'playback_url':override}, self.tmdb, primary_embed_base=self.base + '/')
+            self.assertEqual([s['url'] for s in result['sources']], expected)
+            self.assertEqual([s['label'] for s in result['sources']], [f'Server {i+1}' for i in range(len(expected))])
+            self.assertEqual(result['source'] | {'label':'Server 1'}, result['sources'][0])
+            self.assertEqual(result['reason'], 'manual' if override else 'primary')
+
+    def test_missing_or_invalid_imdb_uses_tmdb(self):
+        for imdb in (None, 'tt12', 'tt4154664/other'):
+            result = movie_playback(self.row | {'imdb_id':imdb}, self.tmdb, primary_embed_base=self.base)
+            self.assertEqual([s['url'] for s in result['sources']], [self.tmdb.replace('{tmdb_id}', '101')])
+
+    def test_empty_or_invalid_base_keeps_legacy_source(self):
+        legacy = 'https://legacy.example.org/{imdb_id}'
+        row = self.row | {'imdb_id':'tt4154664'}
+        for base in ('', 'http://bad.example.org', 'https://example.org/?id='):
+            for tmdb, expected in [(101, 'https://video.example.org/embed/demo'), (102, 'https://legacy.example.org/tt4154664')]:
+                result = movie_playback(row | {'tmdb_id':tmdb}, self.tmdb, legacy, base)
+                self.assertEqual([s['url'] for s in result['sources']], [expected])
 
     def test_api_and_csp(self):
         try:
             from backend.main import app
         except ModuleNotFoundError as e:
             self.skipTest(f"Runtime dependency unavailable: {e.name}")
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'NX_DATA':tmp}), TestClient(app) as client:
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{'NX_DATA':tmp}), TestClient(app, base_url='https://testserver') as client:
             with database(True) as db:
-                entry=save(db, Title(title='Licensed demo',status='published',tmdb_id=101,release_date='2000-01-01'))
+                entry=save(db, Title(title='Licensed demo',status='published',tmdb_id=101,imdb_id='tt4154664',release_date='2000-01-01'))
                 draft=save(db, Title(title='Private demo',tmdb_id=102))
             result=client.get(f'/api/titles/{entry}/playback')
             self.assertEqual(result.status_code,200)
             self.assertEqual(result.json()['reason'],'licensed_fallback')
             self.assertIn('no-store',result.headers['cache-control'])
             self.assertEqual(client.get(f'/api/titles/{draft}/playback').status_code,404)
+            provision('tester', 'playback-test-password')
+            login = client.post('/api/admin/login', json={'username':'tester','password':'playback-test-password'})
+            client.headers['X-CSRF-Token'] = login.json()['csrf']
+            settings = '/api/admin/settings'
+            self.assertEqual(client.put(settings, json={'primary_embed_base':'http://example.org'}).status_code, 422)
+            self.assertEqual(client.put(settings, json={'primary_embed_base':self.base+'/'}).status_code, 200)
+            self.assertEqual(client.get(settings).json()['primary_embed_base'], self.base)
+            result = client.get(f'/api/titles/{entry}/playback').json()
+            self.assertEqual(result['source']['url'], self.base+'/tt4154664')
+            self.assertEqual(len(result['sources']), 2)
             for url in ('/', f'/watch/nx{entry}'):
                 csp=client.get(url).headers['content-security-policy']
+                self.assertIn(self.base, csp.split('frame-src ')[1].split(';')[0].split())
                 self.assertIn('https://video.example.org',csp)
                 self.assertIn('https://player.vimeo.com',csp)
             self.assertNotIn('https://video.example.org',client.get('/admin').headers['content-security-policy'])
+            self.assertEqual(client.put(settings, json={'primary_embed_base':''}).status_code, 200)
+            self.assertEqual(client.get(f'/api/titles/{entry}/playback').json()['reason'], 'licensed_fallback')
 
 if __name__=='__main__': unittest.main()

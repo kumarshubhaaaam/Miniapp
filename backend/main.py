@@ -63,9 +63,13 @@ async def headers(request: Request, call_next):
         csp = csp.replace("script-src 'self'", "script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/ https://s.ytimg.com/yts/")
     if public_html:
         # SPA navigation keeps the initial document CSP, so include approved frames on all public HTML.
-        frame_origins = sorted(set(["https://player.vimeo.com", "https://mega.nz", *approved_origins()]))
         if allow_any_embed():
             frame_origins = ["https:"]
+        else:
+            with database() as db:
+                cfg = admin.settings(db)
+            origins = approved_origins(cfg["embed_template"], cfg["imdb_embed_template"], cfg["primary_embed_base"])
+            frame_origins = sorted(set(["https://player.vimeo.com", "https://mega.nz", *origins]))
         csp = csp.replace("frame-src ", "frame-src " + " ".join(frame_origins) + " ")
         if path.rstrip("/") == "/player":
             csp = csp.replace("media-src https:", "media-src blob: https:")
@@ -132,7 +136,8 @@ def titles(request: Request, f: Annotated[Filters, Query()]):
 def playback(entry: int):
     with database() as db:
         cfg = admin.settings(db)
-        return JSONResponse(movie_playback(detail(db, entry, True), cfg.get("embed_template", ""), cfg.get("imdb_embed_template", "")), headers={"Cache-Control": "no-store"})
+        result = movie_playback(detail(db, entry, True), cfg["embed_template"], cfg["imdb_embed_template"], cfg["primary_embed_base"])
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/titles/{entry}/related")

@@ -8,6 +8,7 @@ from .catalog import Filters, detail, listing, save
 from .refresh import PROVIDER_FIELDS
 from .db import audit, database
 from .models import Group, Model, Number, Section, Source, Title, URL, https_url
+from .playback import normalized_primary_base
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(current)])
 
@@ -236,6 +237,15 @@ class Settings(Model):
     social_url: URL = ""
     embed_template: str = Field(default="", max_length=500)
     imdb_embed_template: str = Field(default="", max_length=500)
+    primary_embed_base: str = Field(default="", max_length=500)
+
+    @field_validator("primary_embed_base")
+    @classmethod
+    def check_primary_embed_base(cls, value):
+        base = normalized_primary_base(value)
+        if value and not base:
+            raise ValueError("Use a public HTTPS base URL without a query or fragment")
+        return base
 
     @field_validator("imdb_embed_template")
     @classmethod
@@ -261,7 +271,7 @@ class Settings(Model):
 def settings(db):
     return Settings.model_validate(
         {
-            k: v
+            k: normalized_primary_base(v) if k == "primary_embed_base" else v
             for k, v in db.execute("SELECT key,value FROM settings")
             if k in Settings.model_fields
         }
