@@ -11,12 +11,16 @@ function NativePlayer({source,title,episode,season}){
  R.useEffect(()=>{setState('loading');const timeout=setTimeout(()=>setState(s=>s==='loading'?'slow':s),15000);return()=>clearTimeout(timeout)},[source.url,retry]);
  return hs('div',{className:'nx-watch-screen',children:[h('video',{key:retry,src:source.url,poster:title.backdrop||title.poster,controls:true,playsInline:true,preload:'metadata',className:'nx-watch-media',onLoadedMetadata:e=>{const v=e.currentTarget,p=getProgress(title.type,title.id,season,episode);if(p&&!p.completed&&p.timestamp>15&&p.timestamp<v.duration-10)v.currentTime=p.timestamp},onCanPlay:()=>setState('ready'),onWaiting:()=>setState('loading'),onPlaying:()=>setState('ready'),onError:()=>setState('error'),onTimeUpdate:e=>{if(Date.now()-last.current>5000){last.current=Date.now();persist(e.currentTarget)}},onPause:e=>persist(e.currentTarget),onEnded:e=>persist(e.currentTarget,true)}),state==='loading'?h('div',{className:'absolute pointer-events-none nx-player-status',role:'status',children:'Loading video…'}):null,state==='error'||state==='slow'?hs('div',{className:'absolute nx-player-status glass rounded-xl p-4',role:'alert',children:[h('p',{children:state==='error'?'Video unavailable or unsupported format.':'Video is taking longer than expected.'}),h('button',{className:'btn-glass px-3 py-2 mt-2',onClick:()=>setRetry(x=>x+1),children:'Retry'})]}):null]});
 }
+function blocksInlineShare(url){
+ try{return ['hdplay4u.tv','www.hdplay4u.tv'].includes(new URL(url).hostname)}catch{return false}
+}
 function EmbedPlayer({source,alternate,onAlternate}){
  const [state,setState]=R.useState('loading'),[retry,setRetry]=R.useState(0);
  R.useEffect(()=>{const t=setTimeout(()=>setState(v=>v==='loading'?'slow':v),12000);return()=>clearTimeout(t)},[source.url,retry]);
  const reload=()=>{setState('loading');setRetry(v=>v+1)};
  return hs(J.Fragment,{children:[hs('div',{className:'nx-watch-screen',children:[
   h('iframe',{key:retry,title:'Video player',src:source.url,sandbox:'allow-scripts allow-same-origin allow-presentation',referrerPolicy:'strict-origin-when-cross-origin',allow:"autoplay; encrypted-media; fullscreen; picture-in-picture; web-share 'none'",allowFullScreen:true,loading:'eager',className:'nx-watch-media',onLoad:()=>setState('loaded'),onError:()=>setState('error')}),
+  blocksInlineShare(source.url)?h('div',{className:'nx-watch-share-shield','aria-hidden':true,onPointerDown:e=>{e.preventDefault();e.stopPropagation()},onClick:e=>{e.preventDefault();e.stopPropagation()}}):null,
   state==='loading'?h('div',{className:'nx-watch-wait',role:'status',children:'Loading player…'}):null,
   state==='slow'||state==='error'?hs('div',{className:'nx-watch-notice',role:'status',children:[h('p',{children:'The player is taking longer than expected. The provider may restrict embedding.'}),h('button',{className:'btn-glass nx-watch-action',onClick:reload,children:'Retry'}),alternate?h('button',{className:'btn-glass nx-watch-action',onClick:onAlternate,children:'Try '+alternate}):null]}):null]}),
   hs('div',{className:'nx-watch-controls',children:[h('span',{className:'nx-watch-help',children:'If the video does not start, try reloading the player.'}),h('button',{className:'btn-glass nx-watch-action',onClick:reload,children:'Reload player'})]})]});
