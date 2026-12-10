@@ -22,6 +22,11 @@ class PlaybackTests(unittest.TestCase):
         self.assertEqual(movie_playback(self.row | {'playback_url':'https://media.example.org/demo.mp4'})['reason'], 'manual')
         self.assertEqual(movie_playback(self.row | {'playback_url':'https://media.example.org/demo.mp4'})['source']['kind'], 'direct')
 
+    def test_manual_template_with_missing_id(self):
+        for key in ('imdb_id', 'tmdb_id'):
+            row = self.row | {key:None, 'playback_url':'https://video.example.org/{'+key+'}'}
+            self.assertEqual(movie_playback(row), {'source':None, 'reason':'unsupported', 'sources':[]})
+
     def test_manual_unsupported_not_replaced(self):
         for base in ('', self.base):
             self.assertEqual(movie_playback(self.row | {'playback_url':'https://unknown.example.org/embed/demo'}, primary_embed_base=base), {'source':None,'reason':'unsupported','sources':[]})

@@ -79,7 +79,7 @@ def identify(db, data):
     return row[0] if row else None
 
 
-def save(db, model, entry=None):
+def save(db, model, entry=None, *, added_via="legacy"):
     data = model.model_dump(mode="json")
     if (
         data["source_id"]
@@ -94,10 +94,10 @@ def save(db, model, entry=None):
     fields = [*COLUMNS, "metadata", "updated_at"]
     values += [json.dumps(data, ensure_ascii=False), now]
     if entry is None:
-        fields.append("created_at")
+        fields.extend(("created_at", "added_via"))
         entry = db.execute(
             f"INSERT INTO titles({','.join(fields)}) VALUES({','.join('?' for _ in fields)})",
-            [*values, now],
+            [*values, now, added_via],
         ).lastrowid
     else:
         if not db.execute(

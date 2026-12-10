@@ -1,5 +1,5 @@
 import config from "./config.js";
-import {prepareVisible} from "./readiness.js";
+import {prepareImage,prepareVisible} from "./readiness.js";
 
 export async function request(path, params = {}, signal) {
   const url = new URL(config.apiBase + path, location.origin);
@@ -35,15 +35,13 @@ export async function discover(options, signal) {
     q:query, sort:order, section, upcoming:category === "upcoming" ? true : ["trending","popular","now_playing","new_releases","top_rated"].includes(category) ? false : undefined, genre:genreNames[genre] || genre, min_rating:minRating ?? (minScore ? minScore/10 : undefined),
     year:year || seasonYear, release_status:status || (category === "airing" ? "RELEASING" : undefined), season,
     page:page || 1, size:Math.min(100, Math.max(1, Number(options.perPage)||24))}, signal);
-  await prepareVisible(rows.items.slice(0,Math.max(2,Math.min(8,Math.ceil((globalThis.innerWidth||800)/160)))).map(r=>r.poster_url),signal);
   return {success:true, page:rows.page, totalResults:rows.total, totalPages:Math.ceil(rows.total/rows.size), results:rows.items.map(card)};
 }
 
 export async function home(signal) {
   const {sections,settings} = await request("/home", {}, signal);
   const hero = sections.find(section => section.source === "hero")?.items.map(card) || [];
-  const rails=sections.filter(section=>section.source!=="hero");
-  await prepareVisible([hero[0]?.backdrop||hero[0]?.poster,hero[0]?.logo,...(rails[0]?.items||[]).slice(0,Math.max(2,Math.min(8,Math.ceil((globalThis.innerWidth||800)/160)))).map(r=>r.poster_url)],signal);
+  prepareImage(hero[0]?.backdrop||hero[0]?.poster);
   return {hero, settings, sections:sections.filter(section => section.source !== "hero" && section.items.length).map(section =>
     ({id:section.id, title:section.name, source:section.source, data:{success:true,results:section.items.map(card)}}))};
 }

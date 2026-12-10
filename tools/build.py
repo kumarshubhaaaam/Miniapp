@@ -62,6 +62,8 @@ def build(prune=False):
         (stage / "admin.html").write_bytes(admin_shell)
         (stage / "admin.html").replace(DIST / "admin.html")
         shell = (PUBLIC / "index.html").read_text().replace("VERSION", version)
+        for i, part in enumerate(brand):
+            shell = shell.replace(f"BRAND_PART_{i}", html.escape(part))
         (stage / "index.html").write_text(shell.replace("BRAND_NAME", html.escape("".join(brand))))
         (stage / "index.html").replace(DIST / "index.html")
         if prune:

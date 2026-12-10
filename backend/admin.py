@@ -3,8 +3,9 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from pydantic import Field, field_validator
 
+from . import movie_lookup
 from .auth import current
-from .catalog import Filters, detail, listing, save
+from .catalog import Filters, detail, identify, listing, save
 from .refresh import PROVIDER_FIELDS
 from .db import audit, database
 from .models import Group, Model, Number, Section, Source, Title, URL, https_url
@@ -35,6 +36,39 @@ def dashboard():
         return counts
 
 
+def require_tmdb():
+    if not os.getenv("TMDB_TOKEN"):
+        raise HTTPException(503, "TMDB is not configured")
+
+
+@router.get("/tmdb/movies")
+def search_movies(q: str = Query(min_length=2, max_length=150), page: int = Query(1, ge=1, le=2000)):
+    require_tmdb()
+    return movie_lookup.search(q, page)
+
+
+@router.get("/tmdb/movies/{tmdb_id}")
+def lookup_movie(tmdb_id: Number):
+    require_tmdb()
+    model = movie_lookup.movie(tmdb_id)
+    with database() as db:
+        entry = identify(db, model.model_dump())
+        status = db.execute("SELECT status FROM titles WHERE id=?", (entry,)).fetchone() if entry else None
+    return {"imdb_id": model.imdb_id, "entry": entry, "status": status[0] if status else None}
+
+
+@router.post("/tmdb/movies/{tmdb_id}", status_code=201)
+def add_movie_draft(tmdb_id: Number, user=Depends(current)):
+    require_tmdb()
+    model = movie_lookup.movie(tmdb_id)
+    with database(True) as db:
+        if identify(db, model.model_dump()):
+            raise HTTPException(409, "Movie already exists in the catalog")
+        entry = save(db, model, added_via="manual")
+        audit(db, user["username"], "Create title", entry)
+        return detail(db, entry)
+
+
 @router.get("/titles")
 def titles(f: Annotated[Filters, Query()]):
     with database() as db:
@@ -50,7 +84,16 @@ def get_title(entry: int):
 @router.post("/titles", status_code=201)
 def create(model: Title, user=Depends(current)):
     with database(True) as db:
-        entry = save(db, model)
+        if model.media_type == "movie":
+            existing = identify(db, model.model_dump())
+            if not existing and not (model.tmdb_id or model.imdb_id):
+                existing = db.execute(
+                    "SELECT 1 FROM titles WHERE media_type='movie' AND lower(trim(title))=lower(trim(?)) "
+                    "AND coalesce(year,0)=? LIMIT 1", (model.title, model.year or 0)
+                ).fetchone()
+            if existing:
+                raise HTTPException(409, "Movie already exists in the catalog")
+        entry = save(db, model, added_via="manual")
         audit(db, user["username"], "Create title", entry)
         return detail(db, entry)
 
@@ -121,7 +164,7 @@ def bulk(data: Bulk, user=Depends(current)):
                     ).fetchone():
                         break
                     suffix += 1
-                save(db, model)
+                save(db, model, added_via="manual")
             elif data.action == "delete":
                 db.execute("DELETE FROM titles WHERE id=?", (entry,))
             else:

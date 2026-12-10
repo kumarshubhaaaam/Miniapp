@@ -4,7 +4,7 @@ import time
 from contextlib import asynccontextmanager
 from typing import Annotated
 import httpx
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -126,9 +126,13 @@ def home(request: Request):
 
 
 @app.get("/api/titles")
-def titles(request: Request, f: Annotated[Filters, Query()]):
+def titles(request: Request, f: Annotated[Filters, Query()], background: BackgroundTasks):
     if f.q and f.page == 1:
-        live.search_through(f.q)
+        if f.media_type == "movie":
+            # Newly discovered movies are drafts. Published results can be sent immediately.
+            background.add_task(live.search_through, f.q)
+        else:
+            live.search_through(f.q)
     return public(request, lambda db: listing(db, f))
 
 

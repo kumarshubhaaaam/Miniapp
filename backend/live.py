@@ -1,7 +1,7 @@
 """Live TMDB search-through.
 
-Searching for any movie, series or anime saves matching TMDB titles as published
-titles on demand, so nothing has to be added by hand. A title's full metadata
+Public search saves newly discovered movies as drafts and TV/anime as published
+titles on demand. A title's full metadata
 (cast, seasons, episodes, trailer, logo) is fetched the first time it is opened.
 
 Disable with NX_LIVE_SEARCH=0. Requires TMDB_TOKEN.
@@ -121,7 +121,7 @@ def store(models):
                 continue
             db.execute("SAVEPOINT item")
             try:
-                save(db, model)
+                save(db, model, added_via="automatic")
                 added += 1
             except (ValueError, sqlite3.IntegrityError):
                 db.execute("ROLLBACK TO item")
@@ -164,6 +164,9 @@ def search_through(query):
             for r in data.get("results", [])[:20]
             if (m := to_title(r, "movie" if r.get("media_type") == "movie" else "tv" if r.get("media_type") == "tv" else ""))
         ]
+        for model in models:
+            if model.media_type == "movie":
+                model.status = "draft"
         return store(models)
     except (ValueError, KeyError, TypeError):
         with _lock:

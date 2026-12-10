@@ -156,15 +156,17 @@ def movie_playback(row, template_override="", imdb_override="", primary_embed_ba
     candidates = []
     raw = row.get("playback_url")
     if raw:
-        if isinstance(row.get("tmdb_id"), int):
+        if isinstance(row.get("tmdb_id"), int) and row["tmdb_id"] > 0:
             raw = raw.replace("{tmdb_id}", str(row["tmdb_id"]))
         if isinstance(row.get("imdb_id"), str) and IMDB_ID.fullmatch(row["imdb_id"]):
             raw = raw.replace("{imdb_id}", row["imdb_id"])
+        if "{tmdb_id}" in raw or "{imdb_id}" in raw:
+            return playback_result(reason="unsupported")
         source = resolve(raw, origins)
         if not source:
             return playback_result(reason="unsupported")
         candidates.append(("manual", source))
-        if not base:
+        if not base or row.get("added_via") in ("manual", "automatic"):
             return playback_result(candidates)
     # A registry is a list of individually cleared works, not a blanket provider fallback.
     tmdb_id = row.get("tmdb_id")
@@ -173,6 +175,13 @@ def movie_playback(row, template_override="", imdb_override="", primary_embed_ba
     has_imdb = isinstance(imdb_id, str) and bool(IMDB_ID.fullmatch(imdb_id))
     if not (has_tmdb or has_imdb) or not date and str(row.get("release_status", "")).lower() != "released":
         return playback_result(candidates)
+    if row.get("added_via") == "manual":
+        template = imdb_override or (base + "/{imdb_id}" if base else "")
+        template = imdb_template(template)
+        url = template.replace("{imdb_id}", imdb_id) if template and has_imdb else None
+        return playback_result([("primary", resolve(url, origins))])
+    if row.get("added_via") == "automatic":
+        return playback_result([("template", resolve(templated_url(tmdb_id, template_override), origins))])
     if base:
         if has_imdb:
             candidates.append(("primary", resolve(f"{base}/{imdb_id}", origins)))

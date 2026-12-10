@@ -227,7 +227,7 @@ def apply_batch(entry):
                         }
                         supplied = model.model_dump(exclude_unset=True)
                         model = Title.model_validate(retained | supplied)
-                    save(db, model, existing)
+                    save(db, model, existing, added_via="automatic")
                     state = "updated" if existing else "created"
             except (ValueError, sqlite3.IntegrityError) as exc:
                 db.execute("ROLLBACK TO record")
