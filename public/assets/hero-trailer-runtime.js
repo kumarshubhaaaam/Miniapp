@@ -61,7 +61,7 @@ export function startHeroTrailer({ host, videoKey, getMuted, onVisible, getAPI =
   timer = setTimeout(() => dispose(), timeout);
   Promise.resolve().then(getAPI).then(YT => {
     if (!active) return;
-    const params = new URLSearchParams({ autoplay:'1', start:'15', mute:'1', controls:'0', loop:'1', playlist:videoKey, playsinline:'1', rel:'0', enablejsapi:'1', origin:window.location.origin });
+    const params = new URLSearchParams({ autoplay:'1', start:'15', mute:'1', controls:'0', disablekb:'1', fs:'0', loop:'1', playlist:videoKey, playsinline:'1', rel:'0', enablejsapi:'1', origin:window.location.origin });
     frame = document.createElement('iframe');
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
     frame.title = 'Official trailer';
@@ -69,7 +69,7 @@ export function startHeroTrailer({ host, videoKey, getMuted, onVisible, getAPI =
     frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
     frame.setAttribute('allow', 'autoplay; encrypted-media');
     frame.className = 'absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-0 scale-[1.18]';
-    Object.assign(frame.style, {width:'100vw',height:'56.25vw',minHeight:'100%',minWidth:'177.78vh'});
+    Object.assign(frame.style, {pointerEvents:'none',width:'100vw',height:'56.25vw',minHeight:'100%',minWidth:'177.78vh'});
     frame.src = `https://www.youtube-nocookie.com/embed/${videoKey}?${params}`;
     // Loading an iframe document is not proof that the video is playable.
     frame.addEventListener('error', () => dispose(), {once:true});

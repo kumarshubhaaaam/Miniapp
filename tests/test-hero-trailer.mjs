@@ -23,3 +23,5 @@ test('mute toggle works and cleanup ignores late events',async()=>{const s=setup
 
 test('starts at 15 seconds with no fixed end parameter',async()=>{const s=setup();await flush();const url=new URL(s.frame.src);assert.equal(url.searchParams.get('start'),'15');assert.equal(url.searchParams.has('end'),false);s.controller.stop()});
 test('short trailers can start from zero',async()=>{const s=setup();await flush();let seek;s.player.getDuration=()=>10;s.player.seekTo=(value)=>seek=value;s.events.onReady({target:s.player});assert.equal(seek,0);assert.equal(s.played,1);s.controller.stop()});
+
+test('background trailer requests hidden controls and does not take pointer input',async()=>{const s=setup();await flush();const url=new URL(s.frame.src);for(const [key,value] of Object.entries({controls:'0',disablekb:'1',fs:'0',autoplay:'1',loop:'1',playsinline:'1'}))assert.equal(url.searchParams.get(key),value);assert.equal(s.frame.style.pointerEvents,'none');assert.equal(s.frame.tabIndex,-1);s.controller.stop()});
