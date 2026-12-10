@@ -7,6 +7,16 @@ export function validTrailerKey(key) {
   return typeof key === 'string' && VIDEO_KEY.test(key);
 }
 
+// Touch browsers may surface their own playback overlay even with controls=0.
+// Keep the artwork on those devices instead of covering the provider's UI.
+export function supportsHeroTrailer(win, nav) {
+  return win.matchMedia('(min-width: 768px)').matches &&
+    win.matchMedia('(hover: hover) and (pointer: fine)').matches &&
+    !win.matchMedia('(any-pointer: coarse)').matches &&
+    !(nav.maxTouchPoints > 0) &&
+    !win.matchMedia('(prefers-reduced-motion: reduce)').matches && !nav.connection?.saveData;
+}
+
 export function loadYouTubeAPI() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (apiPromise) return apiPromise;

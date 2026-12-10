@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {startHeroTrailer, validTrailerKey} from '../public/assets/hero-trailer-runtime.js';
+import {startHeroTrailer, validTrailerKey, supportsHeroTrailer} from '../public/assets/hero-trailer-runtime.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function setup(opts={}) {
   let frame, player, events, destroyed=0, muted=0, unmuted=0, played=0;
@@ -25,3 +25,14 @@ test('starts at 15 seconds with no fixed end parameter',async()=>{const s=setup(
 test('short trailers can start from zero',async()=>{const s=setup();await flush();let seek;s.player.getDuration=()=>10;s.player.seekTo=(value)=>seek=value;s.events.onReady({target:s.player});assert.equal(seek,0);assert.equal(s.played,1);s.controller.stop()});
 
 test('background trailer requests hidden controls and does not take pointer input',async()=>{const s=setup();await flush();const url=new URL(s.frame.src);for(const [key,value] of Object.entries({controls:'0',disablekb:'1',fs:'0',autoplay:'1',loop:'1',playsinline:'1'}))assert.equal(url.searchParams.get(key),value);assert.equal(s.frame.style.pointerEvents,'none');assert.equal(s.frame.tabIndex,-1);s.controller.stop()});
+
+test('touch tablets with desktop width use the poster, fine-pointer desktop retains autoplay',()=>{
+ const win=(matches)=>({matchMedia:q=>({matches:matches.includes(q)})});
+ const desktop=['(min-width: 768px)','(hover: hover) and (pointer: fine)'];
+ assert.equal(supportsHeroTrailer(win(desktop),{maxTouchPoints:0}),true);
+ assert.equal(supportsHeroTrailer(win([...desktop,'(any-pointer: coarse)']),{maxTouchPoints:0}),false);
+ assert.equal(supportsHeroTrailer(win(desktop),{maxTouchPoints:5}),false);
+ assert.equal(supportsHeroTrailer(win(['(min-width: 768px)']),{maxTouchPoints:5}),false);
+ assert.equal(supportsHeroTrailer(win(desktop),{connection:{saveData:true}}),false);
+ assert.equal(supportsHeroTrailer(win([...desktop,'(prefers-reduced-motion: reduce)']),{}),false);
+});

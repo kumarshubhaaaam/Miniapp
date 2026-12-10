@@ -1,7 +1,7 @@
 import { c as e, n as t, r as n } from "./createLucideIcon-tMDatneP.js";
 import { t as r } from "./volume-x-Cn_keWMJ.js";
 import { T as i } from "./index-GEh4lD6Z.js";
-import { startHeroTrailer, validTrailerKey } from "./hero-trailer-runtime.js";
+import { startHeroTrailer, validTrailerKey, supportsHeroTrailer } from "./hero-trailer-runtime.js";
 var a = e(n(), 1),
   o = /vertical|#shorts|9\s*[x:]\s*16/i;
 function s(e, t) {
@@ -17,12 +17,7 @@ function s(e, t) {
 }
 function c() {
   if (typeof window > `u`) return !1;
-  let e = navigator.connection;
-  return (
-    window.matchMedia(`(min-width: 768px)`).matches &&
-    !window.matchMedia(`(prefers-reduced-motion: reduce)`).matches &&
-    !e?.saveData
-  );
+  return supportsHeroTrailer(window, navigator);
 }
 var l = t(),
   u = ({ videoKey, play, muted, delay = 2500, onVisibleChange }) => {
