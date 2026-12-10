@@ -73,6 +73,9 @@ async def headers(request: Request, call_next):
     if tg_page:
         # Telegram mini app page: the official SDK script, and Telegram Web (an iframe) may embed it.
         csp = csp.replace("script-src 'self'", "script-src 'self' https://telegram.org", 1)
+    # Telegram Web shows a web app (the /tg page, or the site opened by the bot's NetXStream menu button) in an iframe: only Telegram may frame public pages.
+    tg_frame = tg_page or public_html
+    if tg_frame:
         csp = csp.replace("frame-ancestors 'none'", "frame-ancestors https://web.telegram.org https://*.telegram.org")
     response.headers.update(
         {
@@ -86,7 +89,7 @@ async def headers(request: Request, call_next):
             else ("private,no-store" if path.startswith("/api/admin") or path.endswith("/playback") else "no-cache"),
         }
     )
-    if tg_page and "X-Frame-Options" in response.headers:
+    if tg_frame and "X-Frame-Options" in response.headers:
         del response.headers["X-Frame-Options"]
     return response
 

@@ -7,9 +7,10 @@ const tick = () => new Promise(r => setTimeout(r, 5));
 
 function run({ pathname = "/tg/PACK01", hash = "", tg = null, api = {} }) {
   const els = {};
-  ["title", "meta", "action", "msg", "again"].forEach(id => els[id] = {
-    textContent: "", hidden: false, disabled: false, className: "", handlers: {},
+  ["title", "meta", "action", "msg", "again", "card", "eyebrow"].forEach(id => els[id] = {
+    textContent: "", hidden: false, disabled: false, className: "", handlers: {}, attrs: {},
     classList: { toggle() {} }, addEventListener(e, f) { this.handlers[e] = f; },
+    setAttribute(k, v) { this.attrs[k] = v; },
   });
   const calls = [];
   const ctx = {
@@ -39,6 +40,7 @@ const link = { ok: true, count: 3, label: "Movie Pack", start_url: "https://t.me
   check(body.token === "PACK01" && body.initData === "auth_date=1&hash=x", "token + signed initData posted (no user id from the page)");
   check(p.els.msg.className.includes("ok") && p.els.action.textContent === "Open chat", "sent -> success + Open chat");
   p.els.action.handlers.click(); check(t.closed === true, "Open chat closes the mini app");
+  check(p.els.card.attrs["data-state"] === "ok" && p.els.eyebrow.textContent === "Sent", "sent -> card state ok");
 
   console.log("2) token from start_param (direct link) and statuses");
   for (const [status, expect] of [["join_required", /Join the channels/], ["start_required", /Start the bot/], ["banned", /cannot use/], ["auth", /open the link again/], ["error", /went wrong/]]) {
@@ -46,7 +48,16 @@ const link = { ok: true, count: 3, label: "Movie Pack", start_url: "https://t.me
     p = run({ pathname: "/tg", tg: t, api: { "/api/tg/link/PACK01": link, "/api/tg/send": { status } } });
     await tick(); p.els.action.handlers.click(); await tick();
     check(expect.test(p.els.msg.textContent), `status ${status} -> message`);
+    const want = { join_required: ["warn", "Join required"], start_required: ["warn", "Start the bot"], banned: ["bad", "Error"], auth: ["bad", "Error"], error: ["bad", "Error"] }[status];
+    check(p.els.card.attrs["data-state"] === want[0] && p.els.eyebrow.textContent === want[1], `status ${status} -> card state ${want[0]}`);
   }
+
+  console.log("2b) Telegram polish: site colours, dark always");
+  const colors = [];
+  t = tgApp({ setHeaderColor: c => colors.push(["h", c]), setBackgroundColor: c => colors.push(["b", c]) });
+  p = run({ tg: t, api: { "/api/tg/link/PACK01": link } }); await tick();
+  check(colors.length === 2 && colors.every(c => c[1] === "#08080b"), "header + background set to the site background");
+  check(p.els.card.attrs["data-state"] === "ready" && p.els.eyebrow.textContent === "Ready", "loaded -> card ready");
 
   console.log("3) browser (no Telegram) and bad links");
   p = run({ tg: null, api: { "/api/tg/link/PACK01": link } }); await tick();

@@ -5,20 +5,37 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#08080b">
-<title>Get your files</title>
+<meta name="color-scheme" content="dark">
+<title>NetXStream</title>
+<link rel="preload" href="/tg-static/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/tg-static/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/tg-static/app.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-<main class="card">
-  <div class="icon" aria-hidden="true">
-    <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5 10.8 13.8"/><path d="M21.5 3.5 14.7 20.5l-3.9-6.7-6.7-3.9 17.4-6.4Z"/></svg>
+<header class="top">
+  <div class="brand" role="img" aria-label="NetXStream">
+    <span class="mono" aria-hidden="true">NX</span>
+    <span class="word" aria-hidden="true">Net<span>X</span>Stream</span>
   </div>
-  <h1 id="title">Loading…</h1>
-  <p class="meta" id="meta"></p>
-  <button id="action" class="btn" type="button" hidden></button>
-  <p class="msg" id="msg" role="status" aria-live="polite"></p>
-  <button id="again" class="link" type="button" hidden>Send again</button>
+</header>
+<main class="stage">
+  <section class="card" id="card" data-state="loading" aria-live="polite">
+    <div class="badge" aria-hidden="true">
+      <div class="sk sk-badge"></div>
+      <svg class="ic ic-ready" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5 10.8 13.8"/><path d="M21.5 3.5 14.7 20.5l-3.9-6.7-6.7-3.9 17.4-6.4Z"/></svg>
+      <svg class="ic ic-ok" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      <svg class="ic ic-warn" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <svg class="ic ic-bad" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
+    </div>
+    <p class="eyebrow" id="eyebrow"></p>
+    <h1 id="title">Loading…</h1>
+    <p class="meta" id="meta"></p>
+    <div class="sk-lines" aria-hidden="true"><div class="sk sk-title"></div><div class="sk sk-meta"></div><div class="sk sk-btn"></div></div>
+    <button id="action" class="btn" type="button" hidden></button>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <button id="again" class="ghost" type="button" hidden>Send again</button>
+  </section>
 </main>
 <script src="/tg-static/app.js"></script>
 </body>

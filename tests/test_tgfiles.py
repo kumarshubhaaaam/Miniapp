@@ -63,16 +63,40 @@ class TgFiles(unittest.TestCase):
             self.assertIn("https://telegram.org", r.headers["content-security-policy"])
             self.assertIn("frame-ancestors https://web.telegram.org", r.headers["content-security-policy"])
             self.assertNotIn("x-frame-options", r.headers)
-        home = self.c.get("/")
-        self.assertEqual(home.headers["x-frame-options"], "DENY")
-        self.assertIn("frame-ancestors 'none'", home.headers["content-security-policy"])
-        self.assertNotIn("telegram.org", home.headers["content-security-policy"])
+        home = self.c.get("/")  # the bot's NetXStream menu button opens this inside Telegram (Telegram Web uses an iframe)
+        self.assertNotIn("x-frame-options", home.headers)
+        self.assertIn("frame-ancestors https://web.telegram.org", home.headers["content-security-policy"])
+        self.assertNotIn("script-src 'self' https://telegram.org", home.headers["content-security-policy"])  # no Telegram script on the site
+        for path in ("/admin", "/api/titles?size=1"):  # admin and API stay unframeable
+            r = self.c.get(path)
+            self.assertEqual(r.headers["x-frame-options"], "DENY", path)
+            self.assertIn("frame-ancestors 'none'", r.headers["content-security-policy"], path)
 
     def test_static_files(self):
         self.assertEqual(self.c.get("/tg-static/app.js").status_code, 200)
         self.assertEqual(self.c.get("/tg-static/app.css").status_code, 200)
         self.assertEqual(self.c.get("/tg-static/../main.py").status_code, 404)
         self.assertEqual(self.c.get("/tg-static/secret.txt").status_code, 404)
+        self.assertEqual(self.c.get("/tg-static/index.html").status_code, 404)
+        self.assertEqual(self.c.get("/tg-static/..%2Fmain.py").status_code, 404)
+        self.assertEqual(self.c.get("/tg-static/%2e%2e/main.py").status_code, 404)
+
+    def test_site_fonts_served_same_origin(self):
+        for font in ("manrope.woff2", "bricolage-grotesque.woff2"):
+            r = self.c.get(f"/tg-static/{font}")
+            self.assertEqual(r.status_code, 200, font)
+            self.assertEqual(r.headers["content-type"], "font/woff2")
+            self.assertTrue(r.content.startswith(b"wOF2"), font)
+        self.assertEqual(self.c.get("/tg-static/other.woff2").status_code, 404)
+
+    def test_page_uses_only_same_origin_assets(self):
+        page = self.c.get("/tg/PACK01").text
+        css = self.c.get("/tg-static/app.css").text
+        self.assertNotIn("fonts.googleapis", page + css)
+        self.assertNotRegex(css, r"url\((?!/tg-static/)")  # every url() is a /tg-static file
+        self.assertNotRegex(page + css, r"index-[A-Za-z0-9_-]{8}\.css|/assets/[0-9a-f]{16}")  # no hashed build names
+        for ident in ("card", "eyebrow", "title", "meta", "action", "msg", "again"):
+            self.assertIn(f'id="{ident}"', page)
 
     def test_link_info_relay(self):
         self.assertEqual(self.c.get("/api/tg/link/PACK01").json()["count"], 3)

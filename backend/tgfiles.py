@@ -17,8 +17,11 @@ from fastapi.responses import FileResponse, JSONResponse
 
 router = APIRouter()
 APP = Path(__file__).resolve().parent / "tgapp"
+ROOT = Path(__file__).resolve().parents[1]
 TOKEN = re.compile(r"[A-Za-z0-9_-]{6,64}")
 STATIC = {"app.js": "text/javascript", "app.css": "text/css"}
+# The site fonts: the built copies live in dist/assets/<hash>/ and the hash changes on every build, so it is read from dist/index.html.
+FONTS = {"manrope.woff2", "bricolage-grotesque.woff2"}
 NO_STORE = {"Cache-Control": "no-store"}
 
 
@@ -35,6 +38,21 @@ async def bot_call(method: str, path: str, **kw):
         return None
 
 
+def font_path(name: str):
+    """Current built copy of an allow-listed site font (dist/assets/<hash>/<name>), else the source copy in public/assets."""
+    if name not in FONTS:
+        return None
+    try:
+        version = re.search(r"/assets/([0-9a-f]{16})/", (ROOT / "dist" / "index.html").read_text())[1]
+        built = ROOT / "dist" / "assets" / version / name
+        if built.is_file():
+            return built
+    except (OSError, TypeError):
+        pass
+    source = ROOT / "public" / "assets" / name
+    return source if source.is_file() else None
+
+
 @router.get("/tg", include_in_schema=False)
 @router.get("/tg/{token}", include_in_schema=False)
 def page(token: str = ""):
@@ -43,6 +61,11 @@ def page(token: str = ""):
 
 @router.get("/tg-static/{name}", include_in_schema=False)
 def static(name: str):
+    if name in FONTS:
+        path = font_path(name)
+        if path is None:
+            return JSONResponse({"detail": "Not found"}, 404)
+        return FileResponse(path, media_type="font/woff2", headers={"Cache-Control": "public,max-age=86400"})
     if name not in STATIC:
         return JSONResponse({"detail": "Not found"}, 404)
     return FileResponse(APP / name, media_type=STATIC[name], headers={"Cache-Control": "no-cache"})
