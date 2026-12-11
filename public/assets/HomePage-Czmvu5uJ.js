@@ -1,4 +1,5 @@
 import { isTgMini } from "./tg-guard.js";
+import { railsHTML } from "./skeleton-shell.js";
 import { c as e, n as t, r as n } from "./createLucideIcon-tMDatneP.js";
 import { t as r } from "./code-xml-B_rL_cte.js";
 import { n as i } from "./ShareModal-B2_6Rvxv.js";
@@ -218,7 +219,7 @@ var v = e(n(), 1),
           children: [
             (0, y.jsx)(b, {}),
             (0, y.jsx)(x, {}),
-            t ? (0,y.jsxs)(`div`,{className:`space-y-5`,children:[(0,y.jsx)(`div`,{className:`fx-skeleton h-7 w-48 rounded-xl`}), (0,y.jsx)(`div`,{className:`flex gap-3 overflow-hidden`,children:Array.from({length:7},(_,i)=>(0,y.jsx)(`div`,{className:`fx-skeleton shrink-0 w-[136px] sm:w-[160px] aspect-[2/3] rounded-[14px]`},i))})]}) : failed ? (0,y.jsxs)(`div`,{role:`alert`,className:`glass rounded-2xl p-5`,children:[`Unable to load catalog. `,(0,y.jsx)(`button`,{className:`btn-glass px-4 py-2`,onClick:()=>refetch(),children:`Retry`})]}) : (e?.sections||[]).map(section=>(0,y.jsx)(g,{title:section.title,type:(section.source==='series'||section.source==='india_series')?'tv':section.source==='anime'?'anime':'movie',enabled:false,initialData:section.data,viewAllLink:(section.source==='series'||section.source==='india_series')?'/tv':section.source==='anime'?'/anime':'/movies'},section.id)),
+            t ? (0,y.jsx)(`div`,{className:`nx-sk-stack nx-sk-inline`,"aria-busy":`true`,dangerouslySetInnerHTML:{__html:railsHTML(4)}}) : failed ? (0,y.jsxs)(`div`,{role:`alert`,className:`glass rounded-2xl p-5`,children:[`Unable to load catalog. `,(0,y.jsx)(`button`,{className:`btn-glass px-4 py-2`,onClick:()=>refetch(),children:`Retry`})]}) : (e?.sections||[]).map(section=>(0,y.jsx)(g,{title:section.title,type:(section.source==='series'||section.source==='india_series')?'tv':section.source==='anime'?'anime':'movie',enabled:false,initialData:section.data,viewAllLink:(section.source==='series'||section.source==='india_series')?'/tv':section.source==='anime'?'/anime':'/movies'},section.id)),
             (0, y.jsxs)(`div`, {
               className: `grid md:grid-cols-2 gap-3 sm:gap-4 pt-2`,
               children: [

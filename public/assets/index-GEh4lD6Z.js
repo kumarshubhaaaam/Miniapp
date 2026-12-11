@@ -1,3 +1,4 @@
+import{routeHTML}from"./skeleton-shell.js";
 import {syncHomeSplash} from "./splash.js";
 import{c as e,i as t,n,r,t as i}from"./createLucideIcon-tMDatneP.js";import{c as a,i as o,n as s,s as c,t as l}from"./config-BJvlMDV0.js";(function(){let e=document.createElement(`link`).relList;if(e&&e.supports&&e.supports(`modulepreload`))return;for(let e of document.querySelectorAll(`link[rel="modulepreload"]`))n(e);new MutationObserver(e=>{for(let t of e)if(t.type===`childList`)for(let e of t.addedNodes)e.tagName===`LINK`&&e.rel===`modulepreload`&&n(e)}).observe(document,{childList:!0,subtree:!0});function t(e){let t={};return e.integrity&&(t.integrity=e.integrity),e.referrerPolicy&&(t.referrerPolicy=e.referrerPolicy),t.credentials=e.crossOrigin===`use-credentials`?`include`:e.crossOrigin===`anonymous`?`omit`:`same-origin`,t}function n(e){if(e.ep)return;e.ep=!0;let n=t(e);fetch(e.href,n)}})();
 import config from "./config.js";
@@ -35,7 +36,7 @@ var $m=U.lazy(()=>import("./WatchPage-local.js"));
 var eh=U.lazy(()=>import("./HistoryPage-CeYwm_l-.js"));
 var th=U.lazy(()=>import("./MyListPage-CLDJ2lRD.js"));
 var ah=U.lazy(()=>import("./NotFoundPage-kZQA_84a.js"));
-function uh(){return W.jsx("div",{className:"nx-route-loading fx-wrap",role:"status","aria-label":"Loading page",children:W.jsx("div",{className:"fx-skeleton nx-route-placeholder","aria-hidden":true})})}
+function uh(){return W.jsx("div",{dangerouslySetInnerHTML:{__html:routeHTML(location.pathname)}})}
 function dh(){return uh()}
 function vh(){const route=(path,Component)=>W.jsx(X,{path,element:W.jsx(U.Suspense,{fallback:W.jsx(uh,{}),children:W.jsx(Component,{})})},path);return W.jsx(Bu,{children:W.jsx(Wm,{name:"Route",children:W.jsx(eu,{children:W.jsx(X,{element:W.jsx(Vm,{}),children:[route("/",Gm),route("/player",NXPlayerLazy),route("/movies",Km),route("/browse",Km),route("/tv",qm),route("/anime",Jm),route("/anime/:anilistId",Qm),route("/movie/:id",Xm),route("/tv/:id",Zm),route("/search",Ym),route("/history",eh),route("/my-list",th),route("/watch/:tmdbId",$m),route("/watch/:tmdbId/:season/:episode",$m),route("/watch/anime/:anilistId/:season?/:episode?",$m),route("*",ah)]})})})})}
 export{Al as $,Sd as A,ud as B,jd as C,Ed as D,Od as E,gd as F,ad as G,cd as H,hd as I,nd as J,id as K,pd as L,Q as M,yd as N,Td as O,_d as P,Dl as Q,fd as R,kd as T,sd as U,ld as V,od as W,Qu as X,ed as Y,Vu as Z,Em as a,Ks as at,wm as c,fs as ct,xm as d,Pl as et,_m as f,im as h,Am as i,qs as it,xd as j,Cd as k,mm as l,ps as lt,bm as m,Hm as n,ec as nt,Tm as o,Ms as ot,gm as p,rd as q,Bm as r,Ys as rt,Dm as s,vs as st,Wm as t,Ku as tt,hm as u,bo as ut,lf as v,dd as z};

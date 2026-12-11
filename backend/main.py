@@ -7,7 +7,7 @@ from typing import Annotated
 import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from . import admin, ads, artwork, auth, embedguard, imports, live, refresh, slugs, tgfiles
 from .cache import public
@@ -310,6 +310,27 @@ def _qs(request, drop=()):
     return ("?" + urlencode(pairs)) if pairs else ""
 
 
+
+_SHELL_CACHE = {}
+
+
+def _shell_response(route):
+    """Serve index.html with the instant skeleton variant that matches the route."""
+    path = ROOT / "dist/index.html"
+    stamp = path.stat().st_mtime
+    hit = _SHELL_CACHE.get("html")
+    if not hit or hit[0] != stamp:
+        hit = _SHELL_CACHE["html"] = (stamp, path.read_text())
+    if route == "":
+        kind = "home"
+    elif route.startswith("watch/"):
+        kind = "watch"
+    elif re.match(r"(?:movie|tv|anime)/", route):
+        kind = "detail"
+    else:
+        kind = "grid"
+    return HTMLResponse(hit[1].replace('data-sk="home"', f'data-sk="{kind}"', 1))
+
 @app.get("/{route:path}", include_in_schema=False)
 def shell(route: str, request: Request):
     # Old numeric TMDB links -> title -> name link.
@@ -397,4 +418,4 @@ def shell(route: str, request: Request):
         route,
     ):
         raise HTTPException(404, "Not found")
-    return FileResponse(ROOT / "dist/index.html")
+    return _shell_response(normalized)

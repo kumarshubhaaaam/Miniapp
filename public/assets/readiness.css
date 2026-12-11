@@ -87,3 +87,55 @@ html.nx-fs-lock .nx-watch,html.nx-fs-lock .nx-watch-layout,html.nx-fs-lock .nx-w
 .nx-pseudo-fs .nx-watch-fullscreen-bar{padding-bottom:env(safe-area-inset-bottom,0)}
 .nx-watch-screen.nx-has-bar:fullscreen .nx-watch-notice,.nx-pseudo-fs.nx-has-bar .nx-watch-notice{bottom:52px}
 .nx-fs-exit{position:absolute;top:max(10px,env(safe-area-inset-top,0));right:10px;z-index:5;opacity:.85}
+
+/* ===== Lightning skeletons (shared by first paint, routes, home data, player) ===== */
+.fx-skeleton{animation-duration:.8s!important;animation-timing-function:linear!important;background:linear-gradient(100deg,#ffffff0d 25%,#ffffff22 50%,#ffffff0d 75%) 0 0/220% 100%}
+i.fx-skeleton{display:block;font-style:normal}
+.nx-sk{background:var(--color-canvas,#08080b);color:var(--color-fg,#f6f5f3);min-height:100vh;min-height:100svh;overflow:hidden}
+.nx-sk-route{min-height:60vh;background:transparent}
+.nx-sk-v{display:none}
+.nx-sk[data-sk=home] .nx-sk-home,.nx-sk[data-sk=grid] .nx-sk-grid-v,.nx-sk[data-sk=detail] .nx-sk-detail,.nx-sk[data-sk=watch] .nx-sk-watch-v{display:block}
+.nx-sk-header{position:sticky;top:0;z-index:2;height:var(--nav-h,72px);display:flex;align-items:flex-end;padding-bottom:12px;background:linear-gradient(#08080bf2,#08080b00)}
+.nx-sk-header-in{display:flex;align-items:center;gap:14px}
+.nx-sk-spacer{flex:1}.nx-sk-logo{width:128px;height:26px;border-radius:9px}.nx-sk-nav{width:56px;height:14px;border-radius:7px;display:none!important}.nx-sk-search{width:38px;height:38px;border-radius:50%}
+@media(min-width:768px){.nx-sk-nav{display:block!important}}
+.nx-sk-hero{position:relative;width:100%;height:clamp(440px,64svh,640px);margin-top:calc(0px - var(--nav-h,72px))}
+.nx-sk-hero-bg{position:absolute;inset:0;opacity:.55;-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+.nx-sk-hero-body{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding-bottom:clamp(40px,8vh,96px)}
+.nx-sk-badge{width:120px;height:24px;border-radius:99px}.nx-sk-h1{width:min(560px,85%);height:clamp(44px,8vw,80px);border-radius:16px}
+.nx-sk-meta{width:224px;height:16px;border-radius:99px}.nx-sk-desc{width:min(460px,90%);height:48px;border-radius:12px}
+.nx-sk-btns{display:flex;gap:12px;padding-top:4px}.nx-sk-btn{width:144px;height:48px;border-radius:99px}.nx-sk-btn2{width:112px}
+.nx-sk-stack{display:flex;flex-direction:column;gap:clamp(32px,5vw,56px);padding-top:8px;padding-bottom:64px}
+.nx-sk-rail{display:flex;flex-direction:column;gap:16px}
+.nx-sk-rail-head{display:flex;align-items:center;justify-content:space-between}
+.nx-sk-rail-title{height:28px;border-radius:99px;min-width:140px;max-width:260px}.nx-sk-pill{width:72px;height:28px;border-radius:99px}
+.nx-sk-row{display:flex;gap:12px;overflow:hidden}
+@media(min-width:640px){.nx-sk-row{gap:16px}}
+.nx-sk-card{flex:0 0 136px;width:136px;display:flex;flex-direction:column;gap:8px}
+@media(min-width:640px){.nx-sk-card{flex-basis:160px;width:160px}}@media(min-width:768px){.nx-sk-card{flex-basis:178px;width:178px}}@media(min-width:1024px){.nx-sk-card{flex-basis:192px;width:192px}}@media(min-width:1600px){.nx-sk-card{flex-basis:210px;width:210px}}
+.nx-sk-poster{width:100%;aspect-ratio:2/3;border-radius:14px}.nx-sk-lines{display:flex;flex-direction:column;gap:6px;padding-top:6px}.nx-sk-l1{height:14px;width:75%;border-radius:5px}.nx-sk-l2{height:10px;width:50%;border-radius:5px}
+.nx-sk-page{padding-top:calc(var(--nav-h,72px) + 20px);padding-bottom:64px}
+.nx-sk-route .nx-sk-page{padding-top:calc(var(--nav-h,72px) + 12px)}
+.nx-sk-bar{display:flex;gap:10px;margin-bottom:24px;overflow:hidden}.nx-sk-chip{width:92px;height:38px;border-radius:99px;flex:none}.nx-sk-chip-w{width:140px}
+.nx-sk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}
+.nx-sk-grid .nx-sk-card{flex:initial;width:100%}
+@media(min-width:420px){.nx-sk-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:768px){.nx-sk-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 16px}}@media(min-width:1024px){.nx-sk-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}@media(min-width:1280px){.nx-sk-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}@media(min-width:1600px){.nx-sk-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.nx-sk-watch{padding-top:calc(var(--nav-h,72px) + 8px);padding-bottom:64px}
+.nx-sk-watch-in{max-width:1160px;margin:0 auto;display:grid;gap:clamp(14px,2vw,24px)}
+.nx-sk-back{width:120px;height:20px;border-radius:8px}.nx-sk-watch-head{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.nx-sk-watch-titles{display:grid;gap:10px;flex:1;min-width:0}.nx-sk-eyebrow{width:96px;height:10px;border-radius:5px}.nx-sk-wtitle{width:min(420px,80%);height:clamp(26px,4.5vw,44px);border-radius:12px}.nx-sk-wmeta{width:180px;height:12px;border-radius:6px}
+.nx-sk-wposter{width:clamp(45px,7vw,72px);aspect-ratio:2/3;border-radius:10px;flex:none}
+.nx-sk-player{position:relative;width:100%;aspect-ratio:16/9;border-radius:clamp(10px,1.4vw,16px);overflow:hidden;background:#000;display:grid;place-items:center}
+.nx-sk-player-bg{position:absolute;inset:0;border-radius:inherit}
+.nx-sk-play{position:relative;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#ffffff1a;border:1px solid #ffffff2e;color:#fff;animation:nx-sk-pulse .8s ease-in-out infinite alternate}
+@keyframes nx-sk-pulse{from{transform:scale(.94);opacity:.7}to{transform:scale(1.04);opacity:1}}
+.nx-sk-ctrl{display:flex;gap:8px}.nx-sk-cbtn{width:112px;height:40px;border-radius:99px}
+.nx-sk-info{display:grid;gap:10px;max-width:780px}.nx-sk-il1{height:18px;width:30%;border-radius:6px}.nx-sk-il2{height:12px;width:100%;border-radius:6px}.nx-sk-il3{height:12px;width:70%;border-radius:6px}
+/* Player waiting state: skeleton overlay on top of the iframe/video until it is ready. */
+.nx-player-skel{position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit}
+.nx-player-skel .nx-sk-player{height:100%;aspect-ratio:auto;border-radius:inherit}
+@media(prefers-reduced-motion:reduce){.nx-sk-play{animation:none}}
+
+.nx-sk-inline{padding:0}
+.nx-sk-screen{display:block}
+.nx-sk-screen .nx-sk-player{position:absolute;inset:0;height:100%;aspect-ratio:auto;border-radius:0}

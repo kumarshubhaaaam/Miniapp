@@ -1,3 +1,7 @@
+import {kindOf} from "./skeleton-shell.js";
+// Pick the right instant skeleton and start the home request before the app bundle even loads.
+try{const sk=document.querySelector('.nx-sk');if(sk)sk.dataset.sk=kindOf();
+ if(location.pathname==='/')window.__nxHome=fetch('/api/home',{headers:{Accept:'application/json'}}).catch(()=>null)}catch{}
 import "./tg-guard.js";
 import "./extra-guard.js";
 import "./monetag-ads.js";

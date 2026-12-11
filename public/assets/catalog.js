@@ -39,7 +39,10 @@ export async function discover(options, signal) {
 }
 
 export async function home(signal) {
-  const {sections,settings} = await request("/home", {}, signal);
+  let early=null;try{early=window.__nxHome;window.__nxHome=null}catch{}
+  let payload=null;
+  if(early){try{const r=await early;if(r&&r.ok)payload=await r.json()}catch{}}
+  const {sections,settings} = payload&&payload.sections?payload:await request("/home", {}, signal);
   const hero = sections.find(section => section.source === "hero")?.items.map(card) || [];
   prepareImage(hero[0]?.backdrop||hero[0]?.poster);
   return {hero, settings, sections:sections.filter(section => section.source !== "hero" && section.items.length).map(section =>
