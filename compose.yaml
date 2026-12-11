@@ -15,6 +15,14 @@ x-app: &app
     NX_LICENSED_MOVIE_SOURCES: ${NX_LICENSED_MOVIE_SOURCES:-}
     TG_BOT_API: ${TG_BOT_API:-}
     TG_SECRET: ${TG_SECRET:-}
+    NX_AI_API_KEY: ${NX_AI_API_KEY:-}
+    NX_AI_MODEL: ${NX_AI_MODEL:-gpt-4.1-mini}
+    NX_AI_HOURLY_LIMIT: ${NX_AI_HOURLY_LIMIT:-30}
+    NX_RELEASE_BOT_TOKEN: ${NX_RELEASE_BOT_TOKEN:-}
+    NX_RELEASE_CHAT_ID: ${NX_RELEASE_CHAT_ID:-}
+    NX_HEALTH_HOSTS: ${NX_HEALTH_HOSTS:-}
+    NX_PARTY_HOSTS: ${NX_PARTY_HOSTS:-}
+    NX_PUBLIC_URL: ${NX_PUBLIC_URL:-https://netxstream.online}
   security_opt:
     - no-new-privileges:true
   cap_drop:

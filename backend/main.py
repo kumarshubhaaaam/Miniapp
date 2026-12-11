@@ -10,6 +10,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from . import admin, artwork, auth, embedguard, imports, live, refresh, slugs, tgfiles, discovery, metrics
+from . import advanced_ops, passkeys
 from .cache import public
 from .admin_host import admin_host_gate
 from .catalog import Filters, detail, listing, mixed, related
@@ -38,6 +39,9 @@ app.include_router(imports.router)
 app.include_router(artwork.router)
 app.include_router(refresh.router)
 app.include_router(tgfiles.router)
+app.include_router(advanced_ops.router)
+app.include_router(advanced_ops.admin)
+app.include_router(passkeys.router)
 
 
 @app.middleware("http")
@@ -96,7 +100,7 @@ async def headers(request: Request, call_next):
             "Cache-Control": "public,max-age=31536000,immutable"
             if path.startswith(("/assets/", "/artwork/"))
             and response.status_code == 200
-            else ("private,no-store" if path.startswith(("/api/admin", "/api/embed/")) or path.endswith("/playback") else "no-cache"),
+            else ("private,no-store" if path.startswith(("/api/admin", "/api/embed/", "/api/advanced/")) or path.endswith("/playback") else "no-cache"),
         }
     )
     if path == "/admin" or path.startswith(("/admin/", "/api/admin/")):
@@ -344,7 +348,7 @@ def shell(route: str, request: Request):
             return RedirectResponse(f"/title/{row[0]}", status_code=307)
         raise HTTPException(404, "Title not found")
     normalized = route.rstrip("/")
-    if normalized == "admin" or re.fullmatch(r"admin/(?:dashboard|movies|series|anime|titles|import|collections|homepage|categories|sources|settings|imports|audit|login|resources)", normalized):
+    if normalized == "admin" or re.fullmatch(r"admin/(?:dashboard|movies|series|anime|titles|import|collections|homepage|categories|sources|settings|imports|audit|login|resources|advanced)", normalized):
         return FileResponse(ROOT / "dist/admin.html")
 
     def slug_of(entry):
