@@ -62,6 +62,7 @@ def issue(request: Request, source):
         "managed": host in MANAGED_HOSTS,
         "provider": "Player",
         "label": source.get("label", ""),
+        **({"message_origin_sha256": source["message_origin_sha256"]} if source.get("message_origin_sha256") else {}),
     }
 
 

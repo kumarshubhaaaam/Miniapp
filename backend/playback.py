@@ -28,6 +28,23 @@ def parsed_https(value):
 
 
 DEFAULT_EMBED_TEMPLATE = "https://framextv.fun/embed/{tmdb_id}"
+DEFAULT_SERIES_EMBED_TEMPLATE = "https://framextv.fun/embed/{tmdb_id}/{season}/{episode}"
+
+
+def series_template(value):
+    value = (value or "").strip()
+    if not all("{" + key + "}" in value for key in ("tmdb_id", "season", "episode")):
+        return ""
+    sample = value.replace("{tmdb_id}", "1").replace("{season}", "1").replace("{episode}", "1")
+    return value if not any(c in sample for c in "{}") and parsed_https(sample) else ""
+
+
+def series_url(template, tmdb_id, season, episode):
+    template = series_template(template)
+    if not template or not isinstance(tmdb_id, int) or tmdb_id <= 0 or season < 0 or episode <= 0:
+        return None
+    return template.replace("{tmdb_id}", str(tmdb_id)).replace("{season}", str(season)).replace("{episode}", str(episode))
+
 
 
 def allow_any_embed():

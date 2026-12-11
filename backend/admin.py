@@ -9,7 +9,7 @@ from .catalog import Filters, detail, identify, listing, save
 from .refresh import PROVIDER_FIELDS
 from .db import audit, database
 from .models import Group, Model, Number, Section, Source, Title, URL, https_url
-from .playback import normalized_primary_base
+from .playback import normalized_primary_base, series_template, DEFAULT_SERIES_EMBED_TEMPLATE
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(current)])
 
@@ -281,8 +281,18 @@ class Settings(Model):
     discord_url: URL = ""
     social_url: URL = ""
     embed_template: str = Field(default="", max_length=500)
+    series_embed_template: str = Field(default=DEFAULT_SERIES_EMBED_TEMPLATE, max_length=500)
     imdb_embed_template: str = Field(default="", max_length=500)
     primary_embed_base: str = Field(default="", max_length=500)
+
+    @field_validator("series_embed_template")
+    @classmethod
+    def check_series_embed_template(cls, value):
+        if not value.strip():
+            return ""
+        if not series_template(value):
+            raise ValueError("Use HTTPS and include {tmdb_id}, {season}, {episode}")
+        return value.strip()
 
     @field_validator("primary_embed_base")
     @classmethod
@@ -323,7 +333,7 @@ def settings(db):
     ).model_dump()
 
 
-PRIVATE_SETTINGS = ("embed_template", "imdb_embed_template", "primary_embed_base")
+PRIVATE_SETTINGS = ("series_embed_template", "embed_template", "imdb_embed_template", "primary_embed_base")
 
 
 def public_settings(db):

@@ -1,4 +1,5 @@
 import config from "./config.js";
+import {normalizeAnimeProgress} from "./watchProgress-DoNZTp1F.js";
 import {prepareImage,prepareVisible} from "./readiness.js";
 
 export async function request(path, params = {}, signal) {
@@ -67,6 +68,7 @@ export async function details(id,type,signal,options={}) {
   const seasons = (row.seasons || []).map(s => ({...s, id:`${id}-s${s.number}`, name:s.name || "Season "+s.number, episodeCount:(s.episodes || []).length,
     episodes:(s.episodes || []).map(ep=>({...ep,id:`${id}-s${s.number}-e${ep.number}`,name:ep.title,overview:ep.description,still:ep.image_url,airDate:ep.air_date}))}));
   const episodes = seasons.flatMap(s=>(s.episodes || []).map(ep=>({...ep,season:s.number})));
+  if(item.type === "anime") normalizeAnimeProgress({...item,legacyId:"nx"+row.id,seasons});
   if(!options.watch) await prepareVisible([item.backdrop||item.poster,item.poster,item.logo,...(row.credits||[]).slice(0,4).map(c=>c.profile_url)],signal);
   return {...item, status:row.upcoming ? "NOT_YET_RELEASED" : row.release_status, tagline:row.tagline, runtime:row.runtime, voteCount:row.vote_count, countdownEnabled:row.countdown_enabled!==false, certification:row.certification, imdbId:row.imdb_id, languages:row.languages||[], countries:row.production_countries||[], studios:row.production_companies||[], crew:row.crew||[], creators:row.creators||[],
     trailer:video, videos:video?[video]:[], playback:row.upcoming ? "" : row.playback_url, seasons, allEpisodes:episodes,

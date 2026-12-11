@@ -43,7 +43,7 @@ var _ = e(n(), 1),
       },
       T = (e) =>
         e.mediaType === `anime`
-          ? `/watch/anime/${e.id}/${e.episode || 1}`
+          ? (e.episodeIdentity===2 ? `/watch/anime/${e.id}/${e.season ?? 1}/${e.episode ?? 1}` : `/watch/anime/${e.id}/${e.episode ?? 1}`)
           : e.mediaType === `tv`
             ? `/watch/${e.id}/${e.season || 1}/${e.episode || 1}`
             : `/watch/${f(e.id)}`,
@@ -135,7 +135,7 @@ var _ = e(n(), 1),
                               e.mediaType === `tv`
                                 ? `S${e.season || 1} · E${e.episode || 1}`
                                 : e.mediaType === `anime`
-                                  ? `Episode ${e.episode || 1}`
+                                  ? `S${e.season ?? 1} · E${e.episode ?? 1}`
                                   : `Movie`;
                           return (0, v.jsxs)(
                             `div`,

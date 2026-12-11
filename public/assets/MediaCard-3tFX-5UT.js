@@ -25,7 +25,7 @@ var p = t(),
   }) => {
     let [S, C] = (0, d.useState)(!1),
       [w, T] = (0, d.useState)(!1),
-      E = v || (n === `anime` ? e : void 0),
+      E = n === `anime` ? e : v,
       D = E || n === `anime` ? `anime` : n === `tv` ? `tv` : `movie`,
       O = E || e,
       k = u(D, O),
@@ -42,11 +42,11 @@ var p = t(),
       P = s(e),
       F = E ? `/anime/${E}` : n === `tv` ? `/tv/${e}` : `/movie/${P}`,
       I = E
-        ? `/watch/anime/${E}`
+        ? `/watch/anime/${E}/${g ?? 1}/${_ ?? 1}`
         : n === `tv`
           ? `/watch/${e}/${g || 1}/${_ || 1}`
           : `/watch/${P}`,
-      L = x && !upcoming ? I : F,
+      L = x && !upcoming && D !== `anime` ? I : F,
       R = (e) => {
         (e.preventDefault(),
           e.stopPropagation(),

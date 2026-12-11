@@ -2,7 +2,7 @@ import { c as e, n as t, r as n } from "./createLucideIcon-tMDatneP.js";
 import { n as r } from "./MediaCard-3tFX-5UT.js";
 var i = e(n(), 1),
   a = t(),
-  o = ({ seasons: e, activeSeason: t, onSelectSeason: n }) => {
+  o = ({ seasons: e, activeSeason: t, onSelectSeason: n, includeSpecials = false }) => {
     let o = r();
     if (
       ((0, i.useEffect)(() => {
@@ -20,7 +20,7 @@ var i = e(n(), 1),
     )
       return null;
     let s = e.filter((e) => e.number > 0),
-      c = s.length > 0 ? s : e;
+      c = !includeSpecials && s.length > 0 ? s : e;
     return (0, a.jsx)(`div`, {
       className: `text-left`,
       children: (0, a.jsx)(`div`, {

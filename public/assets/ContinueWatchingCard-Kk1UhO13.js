@@ -15,7 +15,7 @@ var u = e(n(), 1),
       _ = s(e.id),
       v =
         e.mediaType === `anime`
-          ? `/watch/anime/${e.id}/${e.episode || 1}`
+          ? (e.episodeIdentity===2 ? `/watch/anime/${e.id}/${e.season ?? 1}/${e.episode ?? 1}` : `/watch/anime/${e.id}/${e.episode ?? 1}`)
           : e.mediaType === `tv`
             ? `/watch/${e.id}/${e.season || 1}/${e.episode || 1}`
             : `/watch/${_}`,
@@ -31,7 +31,7 @@ var u = e(n(), 1),
         e.mediaType === `tv`
           ? `S${e.season || 1} · E${e.episode || 1}`
           : e.mediaType === `anime`
-            ? `Episode ${e.episode || 1}`
+            ? `S${e.season ?? 1} · E${e.episode ?? 1}`
             : `Movie`;
     return (0, d.jsxs)(`div`, {
       "data-testid": `continue-watching-card`,
