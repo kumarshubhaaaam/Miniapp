@@ -11,7 +11,7 @@ class AdminHostTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        (self.root / 'dist/assets/8194810cd406140f/admin').mkdir(parents=True)
+        (self.root / 'dist/assets/5c1e9a47d02b3f68/admin').mkdir(parents=True)
         self.env = patch.dict('os.environ', {'NX_ADMIN_HOST': 'admin.netxstream.online'})
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -22,7 +22,7 @@ class AdminHostTests(unittest.TestCase):
         return admin_host_gate(req, self.root)
 
     def test_public_admin_blocked(self):
-        for path in ('/admin', '/admin/', '/admin/login', '/api/admin', '/api/admin/login', '/api/admin/titles', '/admin.html', '/assets/8194810cd406140f/app.js'):
+        for path in ('/admin', '/admin/', '/admin/login', '/api/admin', '/api/admin/login', '/api/admin/titles', '/admin.html', '/assets/5c1e9a47d02b3f68/app.js'):
             with self.subTest(path=path):
                 self.assertEqual(self.gate(path).status_code, 404)
 
@@ -31,7 +31,7 @@ class AdminHostTests(unittest.TestCase):
             self.assertIsNone(self.gate(path))
 
     def test_admin_allowed(self):
-        for path in ('/admin', '/api/admin/login', '/assets/8194810cd406140f/app.js'):
+        for path in ('/admin', '/api/admin/login', '/assets/5c1e9a47d02b3f68/app.js'):
             self.assertIsNone(self.gate(path, 'admin.netxstream.online'))
             self.assertIsNone(self.gate(path, 'ADMIN.NETXSTREAM.ONLINE:443'))
 

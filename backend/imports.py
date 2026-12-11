@@ -398,8 +398,6 @@ if __name__ == "__main__":
         while True:
             if time.monotonic() >= next_schedule:
                 refresh.schedule()
-                from .advanced_ops import tick as advanced_tick
-                advanced_tick()
                 next_schedule = time.monotonic() + 60
             imported = tick()
             refreshed = refresh.tick()

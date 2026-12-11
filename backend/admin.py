@@ -33,8 +33,6 @@ def dashboard():
         counts["failed_imports"] = db.execute(
             "SELECT count(*) FROM jobs WHERE state='failed' OR failed>0"
         ).fetchone()[0]
-        from .metrics import snapshot
-        counts["playback_requests_today"] = snapshot()[0]
         return counts
 
 
@@ -276,6 +274,13 @@ class Settings(Model):
     countdown_enabled: bool = True
     # OFF by default: a public search never adds titles to the catalog unless the admin turns this on.
     auto_add_on_search: bool = False
+    # Monetag ads. They only ever run inside the Telegram Mini App, never in a normal browser.
+    ads_enabled: bool = False
+    ads_zone_id: str = Field(default="", max_length=12, pattern=r"^[0-9]*$")
+    # Main site: at most one ad per visitor every N hours.
+    ads_site_hours: float = Field(default=10, ge=0.1, le=720)
+    # File-share page (/tg): one ad every N files a visitor receives.
+    ads_every_files: int = Field(default=3, ge=1, le=100)
     footer_text: str = Field(
         max_length=160, default="Decrypted Stream Discovery Platform"
     )

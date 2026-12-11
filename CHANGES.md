@@ -20,3 +20,12 @@
 
 ## Deploy
 `docker compose up -d --build` (volume mat hatana, `down -v` kabhi nahi).
+
+## Monetag ads (sirf Telegram mini app me)
+- Normal browser me kabhi ad nahi. Sab kuch Admin > Settings > "Mini app ads (Monetag)" se: ON/OFF, Monetag zone ID, kitne ghante me 1 ad (default 10), kitni files par 1 ad (default 3). Zone ID khali = ads band.
+- Main site (mini app me khulne par): `public/assets/monetag-ads.js`. Har visitor ko `ads_site_hours` me ek ad. Last ad ka time usi device me save hota hai. Video/watch page par ad nahi aata (playback nahi rukta). Ad na mile to 30 min baad hi dobara try.
+- File page (`/tg`, filestore ka "Send all files in Telegram"): `backend/tgapp/app.js`. Jitni files visitor ko mili unki ginti device me rakhi jaati hai; har `ads_every_files` files cross hone par ek ad, files bhejne ke baad.
+- Direct bot chat me (mini app ke bahar) ad nahi dikh sakta: Monetag ka SDK JavaScript hai.
+- CSP: ads ON hote hi Monetag ka script (`libtl.com`) allow hota hai. Ad na dikhe to `.env` me `NX_AD_HOSTS="https://host1 https://host2"` jodo (Telegram desktop > DevTools console me blocked host dikhega).
+- Admin assets ka version badla (cache purana na rahe): `stable-admin-dist/assets/5c1e9a47d02b3f68`.
+- Tests: `node tests/test-monetag-ads.mjs`, `python -m unittest tests.test_ads -v`.

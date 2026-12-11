@@ -1,5 +1,6 @@
 import "./tg-guard.js";
 import "./extra-guard.js";
+import "./monetag-ads.js";
 import {syncHomeSplash} from "./splash.js";
 syncHomeSplash();
 // Keep the initial loading state visible even if an entry module cannot load.

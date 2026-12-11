@@ -86,6 +86,37 @@
     box.hidden = !shown;
   }
 
+  // Monetag ad: one ad every N files the visitor receives (N = Admin > Settings > "files per ad"). Only inside Telegram.
+  var ads = null;
+  var FILES_KEY = "nx.ad.files";
+  function loadAds() {
+    fetch("/api/site", { credentials: "omit" }).then(function (r) { return r.json(); })
+      .then(function (c) { if (c && c.ads_enabled && /^[0-9]{3,12}$/.test(String(c.ads_zone_id || ""))) ads = c; })
+      .catch(function () {});
+  }
+  function adSdk(zone) {
+    var name = "show_" + zone;
+    return new Promise(function (resolve, reject) {
+      if (typeof window[name] === "function") return resolve(window[name]);
+      var tag = document.createElement("script");
+      tag.src = "https://libtl.com/sdk.js";
+      tag.setAttribute("data-zone", zone);
+      tag.setAttribute("data-sdk", name);
+      tag.onload = function () { typeof window[name] === "function" ? resolve(window[name]) : reject(); };
+      tag.onerror = function () { reject(); };
+      document.head.appendChild(tag);
+    });
+  }
+  function adAfterSend(count) {
+    if (!ads || !initData) return;
+    var every = Math.max(1, Math.floor(Number(ads.ads_every_files)) || 3), before = 0;
+    try { before = Number(localStorage.getItem(FILES_KEY)) || 0; } catch (e) {}
+    var after = before + Math.max(0, Number(count) || 0);
+    try { localStorage.setItem(FILES_KEY, String(after)); } catch (e) {}
+    if (Math.floor(after / every) <= Math.floor(before / every)) return;
+    setTimeout(function () { adSdk(String(ads.ads_zone_id)).then(function (show) { return show(); }).catch(function () {}); }, 1200);
+  }
+
   function fail(title, text) { showTypes(null); setState("bad", "Error"); el.title.textContent = title; el.meta.textContent = ""; button(null); say(text, "bad"); }
 
   function ready() {
@@ -126,6 +157,7 @@
       say("Sending your files to the chat. They arrive in a few seconds.", "ok");
       button("Open chat", closeApp);
       el.again.hidden = false;
+      adAfterSend(info && info.count);
     } else if (s === "join_required") {
       haptic("warning");
       setState("warn", "Join required");
@@ -171,5 +203,6 @@
       })
       .catch(function () { fail("No connection", "Check your internet and try again."); button("Try again", load); });
   }
+  loadAds();
   load();
 })();

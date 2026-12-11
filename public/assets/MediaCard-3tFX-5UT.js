@@ -1,4 +1,3 @@
-import {posterSrcSet,posterSizes} from "./responsive-artwork.js";
 import { c as e, n as t, r as n } from "./createLucideIcon-tMDatneP.js";
 import { t as r } from "./play-BTaVq8-i.js";
 import { L as i, Y as a, Z as o, u as s } from "./index-GEh4lD6Z.js";
@@ -73,8 +72,6 @@ var p = t(),
                   children: [
                     (0, p.jsx)(`img`, {
                       src: N,
-                      srcSet: posterSrcSet(N),
-                      sizes: posterSizes,
                       alt: j,
                       loading: `lazy`,
                       decoding: `async`,
