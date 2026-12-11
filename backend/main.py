@@ -3,13 +3,13 @@ import sqlite3
 from urllib.parse import urlencode
 import time
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from . import admin, artwork, auth, embedguard, imports, live, refresh, slugs, tgfiles
+from . import admin, artwork, auth, embedguard, imports, live, refresh, slugs, tgfiles, discovery, metrics
 from .cache import public
 from .admin_host import admin_host_gate
 from .catalog import Filters, detail, listing, mixed, related
@@ -134,6 +134,21 @@ def home(request: Request):
     return public(request, render)
 
 
+@app.get("/api/discover")
+def discover_catalog(mode: Literal["surprise", "mood", "upcoming", "search", "rated", "popular"] = "surprise", q: str = Query("", max_length=150), kind: Literal["", "movie", "series", "anime"] = "", mood: Literal["happy", "emotional", "suspense", "adventure", "mind-bending"] = "suspense"):
+    with database() as db:
+        if mode == "popular":
+            from .catalog import SUMMARY, UPCOMING
+            _, ranked = metrics.snapshot()
+            ids = [entry for entry, count in ranked]
+            if not ids:
+                return {"items": []}
+            rows = db.execute("SELECT " + SUMMARY + " FROM titles WHERE status='published' AND NOT " + UPCOMING + " AND id IN (" + ",".join("?" for _ in ids) + ")" + (" AND media_type=?" if kind else ""), ids + ([kind] if kind else [])).fetchall()
+            by_id = {row['id']: dict(row) for row in rows}
+            return {"items": [by_id[entry] for entry in ids if entry in by_id][:10]}
+        return {"items": discovery.discover(db, mode, q, kind, mood)}
+
+
 @app.get("/api/titles")
 def titles(request: Request, f: Annotated[Filters, Query()], background: BackgroundTasks):
     if f.q and f.page == 1 and live.auto_add_enabled():
@@ -163,7 +178,10 @@ def playback(ref: str, request: Request):
     with database() as db:
         cfg = admin.settings(db)
         result = movie_playback(detail(db, entry, True), cfg["embed_template"], cfg["imdb_embed_template"], cfg["primary_embed_base"])
-    return _tokenised(request, result)
+    response = _tokenised(request, result)
+    if result.get("sources"):
+        metrics.record(entry)
+    return response
 
 
 @app.get("/api/titles/{ref}/episodes/{season}/{episode}/playback")
@@ -180,7 +198,10 @@ def episode_playback(ref: str, season: int, episode: int, request: Request):
         imdb_override=cfg["imdb_embed_template"],
         primary_embed_base=cfg["primary_embed_base"],
     )
-    return _tokenised(request, result)
+    response = _tokenised(request, result)
+    if result.get("sources"):
+        metrics.record(entry)
+    return response
 
 
 @app.get("/api/embed/{token}", include_in_schema=False)

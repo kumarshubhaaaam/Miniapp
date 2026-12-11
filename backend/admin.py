@@ -33,6 +33,8 @@ def dashboard():
         counts["failed_imports"] = db.execute(
             "SELECT count(*) FROM jobs WHERE state='failed' OR failed>0"
         ).fetchone()[0]
+        from .metrics import snapshot
+        counts["playback_requests_today"] = snapshot()[0]
         return counts
 
 
