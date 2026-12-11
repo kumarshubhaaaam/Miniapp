@@ -19,7 +19,7 @@ var jm=`framextv_recent_searches_v1`,Mm=6;function Nm(){try{let e=JSON.parse(loc
 
 async function im(id){return localDetails(id,"anime")}
 async function wm({query,type="all",sort="relevance",page=1},signal){return localDiscover({query,type,sort,page},signal)}
-function gm(id){return false} function _m(id){return false} function bm(path){return false} function xm({ids=[]}={}){return ids.some(id=>id&&!/^nx[1-9]\d*$/.test(id))?"not_found":null}
+function gm(id){return false} function _m(id){return false} function bm(path){return false} function xm({ids=[]}={}){return ids.some(id=>id&&!/^(?:nx[1-9]\d*|[a-z0-9][a-z0-9-]{0,127})$/.test(id))?"not_found":null}
 async function km({signal}={}){let data=await localHome(signal);return {success:true,...data}}
 function Am(){return qs({queryKey:["home-aggregated"],queryFn:km,staleTime:30000,retry:1,refetchOnWindowFocus:true})}
 
