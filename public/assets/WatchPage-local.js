@@ -24,7 +24,7 @@ function EmbedPlayer({source,alternate,onAlternate,onFailure,onRefresh,title,sea
  R.useEffect(()=>{if(state==='slow'||state==='error')onFailure?.()},[state,onFailure]);
  const reload=()=>{onRefresh?.();setState('loading');setRetry(v=>v+1)};
  return hs(J.Fragment,{children:[hs('div',{ref:screen,className:'nx-watch-screen nx-has-bar'+(managed?' nx-watch-managed-fullscreen':'')+fs.className,children:[
-  h('iframe',{key:retry,ref:frame,title:'Video player',src:source.url,sandbox:'allow-scripts allow-same-origin allow-presentation',referrerPolicy:'strict-origin-when-cross-origin',allow:managed?"autoplay; encrypted-media; fullscreen 'none'; picture-in-picture; web-share 'none'":"autoplay; encrypted-media; fullscreen; picture-in-picture; web-share 'none'",allowFullScreen:!managed,loading:'eager',className:'nx-watch-media',onLoad:()=>setState('loaded'),onError:()=>setState('error')}),
+  h('iframe',{key:retry,ref:frame,title:'Video player',src:source.url,sandbox:managed?'allow-scripts allow-same-origin allow-presentation allow-forms allow-pointer-lock allow-orientation-lock':'allow-scripts allow-same-origin allow-presentation',referrerPolicy:'strict-origin-when-cross-origin',allow:managed?"autoplay; encrypted-media; fullscreen 'none'; picture-in-picture; web-share 'none'":"autoplay; encrypted-media; fullscreen; picture-in-picture; web-share 'none'",allowFullScreen:!managed,loading:'eager',className:'nx-watch-media',onLoad:()=>setState('loaded'),onError:()=>setState('error')}),
   managed?h('div',{className:'nx-watch-share-shield','aria-hidden':true,onPointerDown:e=>{e.preventDefault();e.stopPropagation()},onClick:e=>{e.preventDefault();e.stopPropagation()}}):null,
   fs.full?h('div',{className:'nx-watch-fullscreen-bar',children:h('button',{className:'btn-glass nx-watch-action',onClick:fs.exit,children:'Exit fullscreen'})}):null,
   state==='loading'?h('div',{className:'nx-player-skel',role:'status','aria-label':'Loading player',dangerouslySetInnerHTML:{__html:skPlayer()}}):null,
@@ -146,9 +146,13 @@ export default function Watch(){
  const titleReleased=!!d&&!d.upcoming&&releaseState({mediaType:d.type,releaseDate:d.releaseDate,status:d.status}).isReleased;
  const epReleased=!!ep&&aired(ep);
  const wantPlayback=titleReleased&&!redirect&&(isMovie||epReleased);
- const playQuery=useQuery({queryKey:['watch-play',id,isMovie?0:season,isMovie?0:episode],enabled:wantPlayback,staleTime:0,gcTime:0,retry:1,queryFn:({signal})=>{
+ // Start the playback request in parallel with the title request (no waterfall); the title only confirms it.
+ const rawS=num(p.season),rawE=num(p.episode),guessMovie=d?isMovie:rawS===undefined&&rawE===undefined;
+ const early=!d&&!titleQuery.isError&&(guessMovie||(rawS!==undefined&&rawE!==undefined));
+ const playS=guessMovie?0:(season??rawS),playE=guessMovie?0:(episode??rawE);
+ const playQuery=useQuery({queryKey:['watch-play',id,playS,playE],enabled:wantPlayback||early,staleTime:0,gcTime:0,retry:1,queryFn:({signal})=>{
   const ref=encodeURIComponent(id);
-  return request(isMovie?'/titles/'+ref+'/playback':'/titles/'+ref+'/episodes/'+season+'/'+episode+'/playback',{},signal);
+  return request(guessMovie?'/titles/'+ref+'/playback':'/titles/'+ref+'/episodes/'+playS+'/'+playE+'/playback',{},signal);
  }});
  const playback=playQuery.data;
  const sources=wantPlayback?(Array.isArray(playback?.sources)&&playback.sources.length?playback.sources:[playback?.source]).filter(validSource):[];

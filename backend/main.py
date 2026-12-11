@@ -75,7 +75,7 @@ async def headers(request: Request, call_next):
             with database() as db:
                 cfg = admin.settings(db)
             origins = approved_origins(cfg["embed_template"], cfg["imdb_embed_template"], cfg["primary_embed_base"], cfg["series_embed_template"])
-            frame_origins = sorted(set(["https://player.vimeo.com", "https://mega.nz", *origins]))
+            frame_origins = sorted(set(["https://player.vimeo.com", "https://mega.nz", "https://hdplay4u.tv", "https://www.hdplay4u.tv", *origins]))
         csp = csp.replace("frame-src ", "frame-src " + " ".join(frame_origins) + " ")
         if path.rstrip("/") == "/player":
             csp = csp.replace("media-src https:", "media-src blob: https:")

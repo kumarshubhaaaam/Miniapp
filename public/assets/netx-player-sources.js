@@ -1,6 +1,9 @@
 // Configure additional trusted, authorized video embed origins here, if required.
 // Use exact HTTPS origins, without a path or trailing slash.
-export const approvedEmbedOrigins = [];
+export const approvedEmbedOrigins = ["https://hdplay4u.tv", "https://www.hdplay4u.tv"];
+export const trustedSandbox = (url) => /^https:\/\/(www\.)?hdplay4u\.tv(\/|$)/i.test(url)
+  ? "allow-scripts allow-same-origin allow-presentation allow-forms allow-pointer-lock allow-orientation-lock"
+  : "allow-scripts allow-same-origin allow-presentation";
 export function resolveVideoSource(value, mode = "auto", siteOrigin = "") {
   const raw = value.trim();
   if (!raw || raw.length > 8192) throw Error("Paste a valid video URL.");

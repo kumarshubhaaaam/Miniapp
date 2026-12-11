@@ -4,7 +4,7 @@ import {
   r as react,
 } from "./createLucideIcon-tMDatneP.js";
 import { t as PlayIcon } from "./play-BTaVq8-i.js";
-import { resolveVideoSource } from "./netx-player-sources.js";
+import { resolveVideoSource, trustedSandbox } from "./netx-player-sources.js";
 import { loadFolder, formatSize, SECTION_LABELS } from "./netx-mega-folder.js";
 import css from "./netx-player-style.js";
 const R = wrap(react(), 1),
@@ -224,7 +224,7 @@ export default function NetXPlayerPage() {
                 style: { scrollMarginTop: "calc(var(--nav-h, 72px) + 12px)" },
                 children: [
                   h("div", {
-                    className: "nx-player-screen",
+                    className: "nx-player-screen fx-skeleton",
                     children:
                       source.kind === "direct"
                         ? h(
@@ -254,8 +254,7 @@ export default function NetXPlayerPage() {
                             {
                               src: source.url,
                               title: source.provider + " video player",
-                              sandbox:
-                                "allow-scripts allow-same-origin allow-presentation",
+                              sandbox: trustedSandbox(source.url),
                               allow:
                                 "autoplay; fullscreen; picture-in-picture; encrypted-media",
                               allowFullScreen: true,
