@@ -1,11 +1,10 @@
-import {legacyEpisode,findEpisode} from "./anime-episodes.js";
 var e = `framextv_watch_progress_v1`;
 function t(e, t, n, r) {
   let i = String(t).trim();
   return e === `tv`
     ? `tv:${i}:s${n || 1}:e${r || 1}`
     : e === `anime`
-      ? `anime:${i}:s${n ?? 1}:e${r ?? 1}`
+      ? `anime:${i}:s${n || 1}:e${r || 1}`
       : `movie:${i}`;
 }
 function n() {
@@ -103,7 +102,7 @@ function l(i) {
         o = t(i.mediaType, i.id, i.season, i.episode),
         s =
           !!i.completed || (i.duration > 0 && i.timestamp / i.duration >= 0.92),
-        c = { ...i, ...(i.mediaType === "anime" ? {episodeIdentity:2} : {}), completed: s, updatedAt: Date.now() },
+        c = { ...i, completed: s, updatedAt: Date.now() },
         l = a.filter((e) => t(e.mediaType, e.id, e.season, e.episode) !== o);
       l.unshift(c);
       let u = Date.now(),
@@ -130,20 +129,5 @@ function d() {
     } catch (e) {
       console.warn(`[WatchProgress] Failed to clear all watch progress:`, e);
     }
-}
-// Migrate previous flat-index and nx-ID records when their anime metadata is loaded.
-export function normalizeAnimeProgress(title){
-  if(title.type!=="anime"||!title.seasons?.length)return;
-  try{
-    const rows=r();let changed=false;
-    const mapped=rows.map(row=>{
-      if(row.mediaType!=="anime"||(row.id!==title.id&&row.id!==title.legacyId))return row;
-      if(row.episodeIdentity===2&&row.id===title.id)return row;
-      const ep=row.episodeIdentity===2||row.season>1?findEpisode(title,row.season??1,row.episode??1):legacyEpisode(title,row.episode??1);
-      if(!ep)return row;
-      changed=true;return {...row,id:title.id,season:ep.season,episode:ep.number,episodeIdentity:2};
-    });
-    if(changed){const seen=new Set();localStorage.setItem(e,JSON.stringify(mapped.filter(row=>{const key=t(row.mediaType,row.id,row.season,row.episode);if(seen.has(key))return false;seen.add(key);return true})));n()}
-  }catch{}
 }
 export { a, u as c, o as i, l, c as n, s as o, r, i as s, d as t };

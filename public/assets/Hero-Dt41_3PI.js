@@ -15,14 +15,14 @@ function m(e) {
     isAnime: t,
     isTv: n,
     watchUrl: e.anilistId
-      ? `/watch/anime/${e.id}/${e.season ?? 1}/${e.episode ?? 1}`
+      ? `/watch/anime/${e.anilistId}`
       : t
-        ? `/watch/anime/${e.id}/${e.season ?? 1}/${e.episode ?? 1}`
+        ? `/watch/anime/${e.id}`
         : n
           ? `/watch/${e.id}/${e.season || 1}/${e.episode || 1}`
           : `/watch/${r}`,
     detailUrl: e.anilistId
-      ? `/anime/${e.id}`
+      ? `/anime/${e.anilistId}`
       : t
         ? `/anime/${e.id}`
         : n
@@ -325,7 +325,7 @@ var h = ({ item: e, onData: t }) => {
                         className: `flex flex-wrap items-center gap-2 sm:gap-3 pt-1`,
                         children: [
                           (0, p.jsxs)(a, {
-                            to: B.upcoming || V ? W : U,
+                            to: B.upcoming ? W : U,
                             className: `btn-primary inline-flex items-center gap-2 sm:gap-2.5 h-12 sm:h-[52px] px-5 sm:px-7 rounded-full text-[15px] font-bold shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] transition-[transform,background-color] duration-200 hover:-translate-y-px active:scale-[0.97]`,
                             children: [
                               (0, p.jsx)(i, {

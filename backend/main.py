@@ -1,6 +1,6 @@
 import re
-import hashlib
 import sqlite3
+from urllib.parse import urlencode
 import time
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -14,8 +14,7 @@ from .cache import public
 from .catalog import Filters, detail, listing, mixed, related
 from .db import ROOT, database, migrate
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlsplit, urlencode, parse_qsl, urlunsplit
-from .playback import allow_any_embed, approved_origins, movie_playback, resolve as resolve_source, series_url
+from .playback import allow_any_embed, approved_origins, episode_playback as build_episode_playback, movie_playback
 
 
 @asynccontextmanager
@@ -55,7 +54,7 @@ async def headers(request: Request, call_next):
             body.extend(chunk)
         request._body = bytes(body)
     response = await call_next(request)
-    csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https:; media-src https: 'self'; connect-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https:; media-src https: 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     # The official trailer API is only allowed in public HTML documents.
     public_html = (
         response.status_code == 200
@@ -71,7 +70,7 @@ async def headers(request: Request, call_next):
         else:
             with database() as db:
                 cfg = admin.settings(db)
-            origins = episode_origins(cfg)
+            origins = approved_origins(cfg["embed_template"], cfg["imdb_embed_template"], cfg["primary_embed_base"], cfg["series_embed_template"])
             frame_origins = sorted(set(["https://player.vimeo.com", "https://mega.nz", *origins]))
         csp = csp.replace("frame-src ", "frame-src " + " ".join(frame_origins) + " ")
         if path.rstrip("/") == "/player":
@@ -167,60 +166,14 @@ def episode_playback(ref: str, season: int, episode: int, request: Request):
     with database() as db:
         cfg = admin.settings(db)
         row = detail(db, entry, True)
-    return _tokenised(request, episode_result(row, cfg, season, episode))
-
-
-def episode_origins(cfg):
-    origins = approved_origins(cfg["embed_template"], cfg["imdb_embed_template"], cfg["primary_embed_base"])
-    sample = series_url(cfg["series_embed_template"], 1, 1, 1)
-    if sample:
-        origins.append("https://" + urlsplit(sample).hostname)
-    return origins
-
-
-def episode_title_unreleased(row):
-    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()
-    date = row.get("effective_release") or row.get("release_date")
-    status = (row.get("release_status") or "").upper()
-    return bool(row.get("upcoming") or (date and date > today) or status == "NOT_YET_RELEASED" or (not date and status in ("PLANNED", "UPCOMING", "IN PRODUCTION")))
-
-
-def episode_result(row, cfg, season, episode, ep=None, origins=None):
-    empty = {"sources": [], "reason": "unavailable"}
-    if row["media_type"] not in ("series", "anime"):
-        return empty
-    if episode_title_unreleased(row):
-        return empty | {"reason": "unreleased"}
-    if ep is None:
-        ep = next((e for s in row.get("seasons", []) if s.get("number") == season for e in s.get("episodes", []) if e.get("number") == episode), None)
-    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()
-    if not ep:
-        return empty
-    if ep.get("air_date") and ep["air_date"] > today:
-        return empty | {"reason": "unreleased"}
-    if row["media_type"] == "anime" and not row.get("tmdb_id"):
-        return empty
-    manual = ep.get("playback_url")
-    url = manual or series_url(cfg["series_embed_template"], row.get("tmdb_id"), season, episode)
-    if not url:
-        return empty
-    if not manual:
-        u = urlsplit(url)
-        query = dict(parse_qsl(u.query, keep_blank_values=True))
-        query.setdefault("autoplay", "1")
-        query.setdefault("muted", "0")
-        url = urlunsplit(u._replace(query=urlencode(query)))
-    origins = episode_origins(cfg) if origins is None else origins
-    source = resolve_source(url, origins)
-    if not source:
-        return empty
-    if source["kind"] == "embed":
-        # Send only a digest of the expected origin, never the external URL.
-        origin = "https://" + urlsplit(source["url"]).hostname
-        if manual and source["provider"] not in ("YouTube", "Vimeo") and origin not in origins:
-            return empty
-        source["message_origin_sha256"] = hashlib.sha256(origin.encode()).hexdigest()
-    return {"sources": [source | {"label": "Server 1"}], "reason": "manual" if manual else "template"}
+    result = build_episode_playback(
+        row, season, episode,
+        series_override=cfg["series_embed_template"],
+        template_override=cfg["embed_template"],
+        imdb_override=cfg["imdb_embed_template"],
+        primary_embed_base=cfg["primary_embed_base"],
+    )
+    return _tokenised(request, result)
 
 
 @app.get("/api/embed/{token}", include_in_schema=False)
@@ -236,16 +189,13 @@ def recommendations(ref: str, request: Request):
     return public(request, lambda db: related(db, entry))
 
 
-def scrub(data, cfg):
+def scrub(data):
     """Never send provider URLs to the browser; the player asks /playback for a one-time link."""
-    if data["media_type"] in ("series", "anime"):
-        data["upcoming"] = episode_title_unreleased(data)
     data["playable"] = bool(data.get("playback_url"))
     data["playback_url"] = ""
-    origins = episode_origins(cfg)
     for season in data.get("seasons", []):
         for episode in season.get("episodes", []):
-            episode["playable"] = bool(episode_result(data, cfg, season["number"], episode["number"], ep=episode, origins=origins)["sources"])
+            episode["playable"] = bool(episode.get("playback_url"))
             episode["playback_url"] = ""
     return data
 
@@ -258,7 +208,7 @@ def title(ref: str, request: Request):
         request,
         lambda db: scrub(
             detail(db, entry, True)
-            | {"countdown_enabled": admin.settings(db)["countdown_enabled"]}, admin.settings(db)
+            | {"countdown_enabled": admin.settings(db)["countdown_enabled"]}
         ),
     )
 
@@ -346,8 +296,9 @@ app.mount(
 SLUG_PART = r"[a-z0-9][a-z0-9-]{0,127}"
 
 
-def _qs(request):
-    return ("?" + request.url.query) if request.url.query else ""
+def _qs(request, drop=()):
+    pairs = [(k, v) for k, v in request.query_params.multi_items() if k not in drop]
+    return ("?" + urlencode(pairs)) if pairs else ""
 
 
 @app.get("/{route:path}", include_in_schema=False)
@@ -381,42 +332,45 @@ def shell(route: str, request: Request):
         kind = {"series": "tv"}.get(entry["media_type"], entry["media_type"])
         target = f"/{kind}/{name}"
         if old[1] == "watch":
-            target = {"anime": f"/watch/anime/{name}/1/1", "tv": f"/watch/{name}/1/1"}.get(kind, f"/watch/{name}")
+            target = {"anime": f"/watch/anime/{name}", "tv": f"/watch/{name}/1/1"}.get(kind, f"/watch/{name}")
         return RedirectResponse(target, status_code=301)
     # /movie/nx369 and /watch/nx369/1/1 -> /movie/<movie-name>
     nx = re.fullmatch(r"(movie|tv|anime)/nx([1-9][0-9]*)", normalized)
     if nx:
-        if nx[1] == "anime":
-            with database() as db:
-                row = detail(db, int(nx[2]), True)
-            if row["media_type"] != "anime":
-                raise HTTPException(404, "Title not found")
         name = slug_of(int(nx[2]))
         if name:
             return RedirectResponse(f"/{nx[1]}/{name}{_qs(request)}", status_code=301)
-    # Resolve old anime flat episode links against the actual season/episode metadata.
-    old_anime = re.fullmatch(rf"watch/anime/({SLUG_PART})(?:/([0-9]+))?", normalized)
-    if old_anime:
-        with database() as db:
-            entry = slugs.resolve(db, old_anime[1])
-            row = detail(db, entry, True)
-        if row["media_type"] != "anime":
-            raise HTTPException(404, "Title not found")
-        raw = old_anime[2] or request.query_params.get("episode", "1")
-        flat = int(raw) if re.fullmatch(r"[0-9]{1,9}", raw) else 1
-        pairs = [(s["number"], e["number"]) for s in row.get("seasons", []) for e in s.get("episodes", [])]
-        season, ep = pairs[flat - 1] if 0 < flat <= len(pairs) else (1, max(1, flat))
-        return RedirectResponse(f"/watch/anime/{row['slug']}/{season}/{ep}", status_code=301)
-    nxw = re.fullmatch(r"watch/(anime/)?nx([1-9][0-9]*)((?:/[0-9]+){0,2})", normalized)
+    nxw = re.fullmatch(r"watch/nx([1-9][0-9]*)((?:/[0-9]+){0,2})", normalized)
     if nxw:
-        if nxw[1]:
-            with database() as db:
-                row = detail(db, int(nxw[2]), True)
-            if row["media_type"] != "anime":
-                raise HTTPException(404, "Title not found")
-        name = slug_of(int(nxw[2]))
+        name = slug_of(int(nxw[1]))
         if name:
-            return RedirectResponse(f"/watch/{nxw[1] or ''}{name}{nxw[3]}{_qs(request)}", status_code=301)
+            return RedirectResponse(f"/watch/{name}{nxw[2]}{_qs(request)}", status_code=301)
+    # Anime watch links are /watch/anime/<slug>/<season>/<episode>. Older forms are sent there:
+    # /watch/anime/nx123, /watch/anime/nx123/5 and /watch/anime/<slug>/5 (5 = episode counted across all seasons),
+    # and the old /watch/anime/<slug>?episode=5.
+    aw = re.fullmatch(rf"watch/anime/(?:nx([1-9][0-9]{{0,11}})|({SLUG_PART}))((?:/[0-9]+){{0,2}})", normalized)
+    if aw:
+        nums = [int(n) for n in aw[3].split("/") if n]
+        flat = nums[0] if len(nums) == 1 else None
+        from_query = False
+        wanted = request.query_params.get("episode", "")
+        if not nums and wanted.isdigit() and int(wanted) > 0:
+            flat, from_query = int(wanted), True
+        if aw[1] or flat is not None:
+            with database() as db:
+                entry = int(aw[1]) if aw[1] else slugs.resolve(db, aw[2])
+                name = slugs.slug_for(db, entry)
+                try:
+                    seasons = detail(db, entry, True).get("seasons", [])
+                except HTTPException:
+                    seasons = []
+            if name:
+                if flat is not None:
+                    tail = "/%d/%d" % slugs.legacy_episode(seasons, flat)
+                else:
+                    tail = "".join(f"/{n}" for n in nums)
+                query = _qs(request, drop=("episode",) if from_query else ())
+                return RedirectResponse(f"/watch/anime/{name}{tail}{query}", status_code=301)
     pages = {
         "",
         "movies",
@@ -430,7 +384,7 @@ def shell(route: str, request: Request):
         "404",
     }
     if normalized not in pages and not re.fullmatch(
-        rf"(?:movie|tv|anime)/{SLUG_PART}|watch/{SLUG_PART}(?:/[0-9]+/[0-9]+)?|watch/anime/{SLUG_PART}/[0-9]+/[0-9]+",
+        rf"(?:movie|tv|anime)/{SLUG_PART}|watch/{SLUG_PART}(?:/[0-9]+/[0-9]+)?|watch/anime/{SLUG_PART}(?:/[0-9]+){{0,2}}",
         route,
     ):
         raise HTTPException(404, "Not found")

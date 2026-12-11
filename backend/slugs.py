@@ -53,3 +53,14 @@ def resolve(db, ref):
 def slug_for(db, entry):
     row = db.execute("SELECT slug FROM titles WHERE id=?", (entry,)).fetchone()
     return row[0] if row and row[0] else None
+
+
+def legacy_episode(seasons, flat):
+    """Old anime links counted episodes across every season (/watch/anime/x/7). Return (season, episode)."""
+    count = 0
+    for season in seasons or []:
+        for episode in season.get("episodes") or []:
+            count += 1
+            if count == flat:
+                return season["number"], episode["number"]
+    return 1, flat

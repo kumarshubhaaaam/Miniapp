@@ -9,7 +9,7 @@ from .catalog import Filters, detail, identify, listing, save
 from .refresh import PROVIDER_FIELDS
 from .db import audit, database
 from .models import Group, Model, Number, Section, Source, Title, URL, https_url
-from .playback import normalized_primary_base, series_template, DEFAULT_SERIES_EMBED_TEMPLATE
+from .playback import normalized_primary_base
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(current)])
 
@@ -281,18 +281,9 @@ class Settings(Model):
     discord_url: URL = ""
     social_url: URL = ""
     embed_template: str = Field(default="", max_length=500)
-    series_embed_template: str = Field(default=DEFAULT_SERIES_EMBED_TEMPLATE, max_length=500)
     imdb_embed_template: str = Field(default="", max_length=500)
     primary_embed_base: str = Field(default="", max_length=500)
-
-    @field_validator("series_embed_template")
-    @classmethod
-    def check_series_embed_template(cls, value):
-        if not value.strip():
-            return ""
-        if not series_template(value):
-            raise ValueError("Use HTTPS and include {tmdb_id}, {season}, {episode}")
-        return value.strip()
+    series_embed_template: str = Field(default="", max_length=500)
 
     @field_validator("primary_embed_base")
     @classmethod
@@ -310,6 +301,16 @@ class Settings(Model):
             if "{imdb_id}" not in value:
                 raise ValueError("Include {imdb_id}, e.g. https://example.com/{imdb_id}")
             https_url(value.replace("{imdb_id}", "tt1234567"))
+        return value
+
+    @field_validator("series_embed_template")
+    @classmethod
+    def check_series_embed_template(cls, value):
+        value = value.strip()
+        if value:
+            if not all(f in value for f in ("{tmdb_id}", "{season}", "{episode}")):
+                raise ValueError("Include {tmdb_id}, {season} and {episode}, e.g. https://example.com/embed/{tmdb_id}/{season}/{episode}")
+            https_url(value.replace("{tmdb_id}", "1").replace("{season}", "1").replace("{episode}", "1"))
         return value
 
     @field_validator("embed_template")
@@ -333,7 +334,7 @@ def settings(db):
     ).model_dump()
 
 
-PRIVATE_SETTINGS = ("series_embed_template", "embed_template", "imdb_embed_template", "primary_embed_base")
+PRIVATE_SETTINGS = ("embed_template", "imdb_embed_template", "primary_embed_base", "series_embed_template")
 
 
 def public_settings(db):

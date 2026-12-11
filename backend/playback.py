@@ -28,23 +28,6 @@ def parsed_https(value):
 
 
 DEFAULT_EMBED_TEMPLATE = "https://framextv.fun/embed/{tmdb_id}"
-DEFAULT_SERIES_EMBED_TEMPLATE = "https://framextv.fun/embed/{tmdb_id}/{season}/{episode}"
-
-
-def series_template(value):
-    value = (value or "").strip()
-    if not all("{" + key + "}" in value for key in ("tmdb_id", "season", "episode")):
-        return ""
-    sample = value.replace("{tmdb_id}", "1").replace("{season}", "1").replace("{episode}", "1")
-    return value if not any(c in sample for c in "{}") and parsed_https(sample) else ""
-
-
-def series_url(template, tmdb_id, season, episode):
-    template = series_template(template)
-    if not template or not isinstance(tmdb_id, int) or tmdb_id <= 0 or season < 0 or episode <= 0:
-        return None
-    return template.replace("{tmdb_id}", str(tmdb_id)).replace("{season}", str(season)).replace("{episode}", str(episode))
-
 
 
 def allow_any_embed():
@@ -73,6 +56,37 @@ def imdb_template(override=""):
     return ""
 
 
+DEFAULT_SERIES_TEMPLATE = "https://framextv.fun/embed/{tmdb_id}/{season}/{episode}"
+SERIES_FIELDS = ("{tmdb_id}", "{season}", "{episode}")
+# Query string added to a generated series link that has none (FrameXTV player options).
+SERIES_QUERY = "autoplay=1&muted=0"
+
+
+def _series_filled(template, tmdb_id="1", season="1", episode="1"):
+    return template.replace("{tmdb_id}", str(tmdb_id)).replace("{season}", str(season)).replace("{episode}", str(episode))
+
+
+def series_template(override=""):
+    """TV/anime episode player link. Priority: admin setting > NX_SERIES_EMBED_TEMPLATE env > default."""
+    for value in (override, os.getenv("NX_SERIES_EMBED_TEMPLATE", ""), DEFAULT_SERIES_TEMPLATE):
+        value = (value or "").strip()
+        if all(f in value for f in SERIES_FIELDS) and parsed_https(_series_filled(value)):
+            return value
+    return ""
+
+
+def series_url(tmdb_id, season, episode, override=""):
+    """Player link for one episode, or None when the title has no usable TMDB id."""
+    template = series_template(override)
+    ok = lambda v, low: isinstance(v, int) and not isinstance(v, bool) and v >= low
+    if not (template and ok(tmdb_id, 1) and ok(season, 0) and ok(episode, 1)):
+        return None
+    url = _series_filled(template, tmdb_id, season, episode)
+    if "?" not in url and "#" not in url:
+        url += "?" + SERIES_QUERY
+    return url
+
+
 def templated_url(tmdb_id, override="", imdb_id=None, imdb_override=""):
     """IMDb link first (when it is set and the title has an IMDb ID), otherwise the TMDB link."""
     template = imdb_template(imdb_override)
@@ -91,7 +105,7 @@ def normalized_primary_base(value):
     return base if parsed_https(base) else ""
 
 
-def approved_origins(template_override="", imdb_override="", primary_embed_base=""):
+def approved_origins(template_override="", imdb_override="", primary_embed_base="", series_override=""):
     result = []
     for value in os.getenv("NX_APPROVED_EMBED_ORIGINS", "").split(",")[:32]:
         value = value.strip()
@@ -111,6 +125,11 @@ def approved_origins(template_override="", imdb_override="", primary_embed_base=
     base = normalized_primary_base(primary_embed_base)
     if base:
         origin = "https://" + urlsplit(base).hostname
+        if origin not in result:
+            result.append(origin)
+    template = series_template(series_override)
+    if template:
+        origin = "https://" + parsed_https(_series_filled(template)).hostname
         if origin not in result:
             result.append(origin)
     return result
@@ -223,3 +242,54 @@ def movie_playback(row, template_override="", imdb_override="", primary_embed_ba
         return playback_result([("licensed_fallback", source)])
     source = resolve(templated_url(tmdb_id if has_tmdb else None, template_override, imdb_id if has_imdb else None, imdb_override), origins)
     return playback_result([("template", source)])
+
+
+def ist_today():
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()
+
+
+def find_episode(row, season, episode):
+    for s in row.get("seasons") or []:
+        if s.get("number") == season:
+            for e in s.get("episodes") or []:
+                if e.get("number") == episode:
+                    return e
+    return None
+
+
+def episode_playback(row, season, episode, series_override="", template_override="", imdb_override="", primary_embed_base="", today=None):
+    """Playback for one TV/anime episode.
+
+    The episode's own link wins (direct file, YouTube or Vimeo only). Without one, the link is built from the
+    series template with the title's TMDB id plus season and episode. Episodes that have not aired yet, and
+    titles without a TMDB id, never get a source. The result only ever lives server side: main.py turns every
+    source into a short-lived /api/embed/<token> link before anything is sent to a browser.
+    """
+    if row.get("media_type") not in ("series", "anime") or row.get("status", "published") != "published":
+        return playback_result()
+    if row.get("upcoming"):
+        return playback_result(reason="unreleased")
+    ep = find_episode(row, season, episode)
+    if not ep:
+        return playback_result()
+    today = today or ist_today()
+    aired = str(ep.get("air_date") or "")
+    if not aired and not ep.get("playback_url"):
+        # No episode date: fall back to the title's own date so a future show is not playable.
+        aired = str(row.get("effective_release") or row.get("release_date") or "")
+    if aired and aired[:10] > today:
+        return playback_result(reason="unreleased")
+    origins = approved_origins(template_override, imdb_override, primary_embed_base, series_override)
+    raw = ep.get("playback_url")
+    if raw:
+        source = resolve(raw, origins)
+        if not source or not (source["kind"] == "direct" or source["provider"] in ("YouTube", "Vimeo")):
+            return playback_result(reason="unsupported")
+        return playback_result([("manual", source)])
+    tmdb_id = row.get("tmdb_id")
+    url = series_url(tmdb_id, season, episode, series_override)
+    source = resolve(url, origins) if url else None
+    if not source:
+        return playback_result()
+    # The generated player reports progress with postMessage; the page may listen for it.
+    return playback_result([("template", source | {"events": True})])
