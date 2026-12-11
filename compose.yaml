@@ -5,7 +5,8 @@ x-app: &app
   volumes:
     - catalog:/app/data
   environment:
-    NX_COOKIE_SECURE: ${NX_COOKIE_SECURE:-0}
+    NX_COOKIE_SECURE: ${NX_COOKIE_SECURE:-1}
+    NX_ADMIN_HOST: ${NX_ADMIN_HOST-admin.netxstream.online}
     TMDB_TOKEN: ${TMDB_TOKEN:-}
     NX_APPROVED_EMBED_ORIGINS: ${NX_APPROVED_EMBED_ORIGINS:-}
     NX_EMBED_TEMPLATE: ${NX_EMBED_TEMPLATE:-}

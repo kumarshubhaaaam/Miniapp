@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from . import admin, artwork, auth, embedguard, imports, live, refresh, slugs, tgfiles
 from .cache import public
+from .admin_host import admin_host_gate
 from .catalog import Filters, detail, listing, mixed, related
 from .db import ROOT, database, migrate
 from datetime import datetime, timedelta, timezone
@@ -41,6 +42,9 @@ app.include_router(tgfiles.router)
 
 @app.middleware("http")
 async def headers(request: Request, call_next):
+    gated = admin_host_gate(request, ROOT)
+    if gated is not None:
+        return gated
     path = request.url.path
     if request.method in ("POST", "PUT") and path not in (
         "/api/admin/imports",
@@ -95,6 +99,9 @@ async def headers(request: Request, call_next):
             else ("private,no-store" if path.startswith(("/api/admin", "/api/embed/")) or path.endswith("/playback") else "no-cache"),
         }
     )
+    if path == "/admin" or path.startswith(("/admin/", "/api/admin/")):
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        response.headers["Cache-Control"] = "private,no-store"
     if tg_frame and "X-Frame-Options" in response.headers:
         del response.headers["X-Frame-Options"]
     return response
