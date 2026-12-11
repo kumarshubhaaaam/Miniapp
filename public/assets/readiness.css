@@ -87,9 +87,3 @@ html.nx-fs-lock .nx-watch,html.nx-fs-lock .nx-watch-layout,html.nx-fs-lock .nx-w
 .nx-pseudo-fs .nx-watch-fullscreen-bar{padding-bottom:env(safe-area-inset-bottom,0)}
 .nx-watch-screen.nx-has-bar:fullscreen .nx-watch-notice,.nx-pseudo-fs.nx-has-bar .nx-watch-notice{bottom:52px}
 .nx-fs-exit{position:absolute;top:max(10px,env(safe-area-inset-top,0));right:10px;z-index:5;opacity:.85}
-
-/* Movie ident only: same player dimensions, no changes to the surrounding theme. */
-.nx-movie-intro{isolation:isolate;background:#000}
-.nx-intro-skip{position:absolute;z-index:3;right:12px;bottom:12px;background:rgba(20,20,25,.8);color:#fff;border:1px solid rgba(255,255,255,.25)}
-.nx-intro-start{position:absolute;z-index:3;background:rgba(20,20,25,.9);color:#fff;border:1px solid rgba(255,255,255,.25);padding:12px 20px}
-.nx-intro-status{position:absolute;bottom:20px;left:12px;color:#bbb;font-size:12px;pointer-events:none}

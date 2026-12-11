@@ -20,9 +20,3 @@
 
 ## Deploy
 `docker compose up -d --build` (volume mat hatana, `down -v` kabhi nahi).
-
-## Movie opening ident
-- Movies alone now play the bundled NetXStream 10-second intro before mounting the actual player. Server switching/retry does not replay the intro; a new watch-page visit does.
-- Original AAC audio preserved; unmuted autoplay attempted. Browsers that block autoplay offer Play intro with sound. Skip is always available, and a stalled/failed intro fails open to the movie.
-- 4K H.264 MP4 on high-resolution displays with unconstrained network hints; 720p fallback on smaller displays/data-saving networks or UHD decode failure. Both are fast-start files served as versioned local assets.
-- TV, anime, source authorization, existing theme, and admin left unchanged. Provider autoplay remains subject to browser and provider policy.
