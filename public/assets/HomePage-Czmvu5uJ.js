@@ -1,3 +1,4 @@
+import { isTgMini } from "./tg-guard.js";
 import { c as e, n as t, r as n } from "./createLucideIcon-tMDatneP.js";
 import { t as r } from "./code-xml-B_rL_cte.js";
 import { n as i } from "./ShareModal-B2_6Rvxv.js";
@@ -222,6 +223,7 @@ var v = e(n(), 1),
               className: `grid md:grid-cols-2 gap-3 sm:gap-4 pt-2`,
               children: [
                 (0, y.jsxs)(`div`, {
+                  style: isTgMini() ? { display: `none` } : void 0,
                   className: `glass rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5`,
                   children: [
                     (0, y.jsx)(`div`, {

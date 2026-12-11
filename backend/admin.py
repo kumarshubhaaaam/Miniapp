@@ -272,6 +272,8 @@ class Settings(Model):
     hero_autoplay: bool = True
     hero_interval_ms: int = Field(default=6000, ge=2000, le=60000)
     countdown_enabled: bool = True
+    # OFF by default: a public search never adds titles to the catalog unless the admin turns this on.
+    auto_add_on_search: bool = False
     footer_text: str = Field(
         max_length=160, default="Decrypted Stream Discovery Platform"
     )

@@ -1,10 +1,14 @@
 """Live TMDB search-through.
 
-Public search saves newly discovered movies as drafts and TV/anime as published
-titles on demand. A title's full metadata
+When enabled, public search saves newly discovered movies as drafts and TV/anime as
+published titles on demand. A title's full metadata
 (cast, seasons, episodes, trailer, logo) is fetched the first time it is opened.
 
-Disable with NX_LIVE_SEARCH=0. Requires TMDB_TOKEN.
+Saving titles from a search is OFF by default. The admin turns it on or off in
+Admin > Settings ("Auto-add titles from search"), stored as the `auto_add_on_search` setting.
+NX_LIVE_SEARCH=0 is a hard off switch that the admin setting cannot override.
+Opening a title that is already in the catalog is not affected by the setting.
+Requires TMDB_TOKEN.
 Seed the homepage with trending and popular titles:
     python -m backend.live seed
 """
@@ -59,6 +63,15 @@ _calls = deque()
 
 def enabled():
     return bool(os.getenv("TMDB_TOKEN")) and os.getenv("NX_LIVE_SEARCH", "1") != "0"
+
+
+def auto_add_enabled():
+    """True only when TMDB is configured, the env switch allows it and the admin setting is ON."""
+    if not enabled():
+        return False
+    with database() as db:
+        row = db.execute("SELECT value FROM settings WHERE key='auto_add_on_search'").fetchone()
+    return bool(row) and str(row[0]).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def to_title(result, kind, order=AUTO_ORDER):
@@ -143,7 +156,7 @@ def allowed():
 def search_through(query):
     """Save TMDB matches for a search query. Never raises; search still works offline."""
     query = " ".join(query.split())[:150]
-    if not enabled() or len(query) < 2:
+    if len(query) < 2 or not auto_add_enabled():
         return 0
     key = query.lower()
     now = time.monotonic()

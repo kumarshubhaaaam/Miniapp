@@ -1,4 +1,5 @@
 import { c as e, n as t, r as n, t as r } from "./createLucideIcon-tMDatneP.js";
+import { isTgMini } from "./tg-guard.js";
 import { t as i } from "./smartphone-QWgBiSN9.js";
 import {
   A as a,
@@ -142,7 +143,7 @@ var C = ({
         }
       );
     }, [e, t]),
-    !e)
+    !e || isTgMini())
   )
     return null;
   let k = async () => {

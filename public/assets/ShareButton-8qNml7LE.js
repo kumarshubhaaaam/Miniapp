@@ -3,6 +3,7 @@ import { n as r } from "./config-BJvlMDV0.js";
 import { n as i, t as a } from "./ShareModal-B2_6Rvxv.js";
 import { h as o, it as s, l as c, ot as l } from "./index-GEh4lD6Z.js";
 import {details} from "./catalog.js";
+import { isTgMini } from "./tg-guard.js";
 async function d(id,type,signal){return details(id,type,signal)}
 async function f(id,season,signal){const result=await details(id,"tv",signal);return result.seasons.find(s=>s.number===season)?.episodes||[]}
 function p(e, t) {
@@ -81,6 +82,7 @@ var g = e(n(), 1),
     "data-testid": d = `share-btn`,
   }) => {
     let [f, p] = (0, g.useState)(!1);
+    if (isTgMini()) return null;
     return (0, _.jsxs)(_.Fragment, {
       children: [
         (0, _.jsxs)(`button`, {

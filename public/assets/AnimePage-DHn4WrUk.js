@@ -1,3 +1,4 @@
+import { isTgMini } from "./tg-guard.js";
 import { c as e, n as t, r as n } from "./createLucideIcon-tMDatneP.js";
 import { o as r } from "./config-BJvlMDV0.js";
 import { t as i } from "./chevron-up-C2Px3Jvi.js";
@@ -254,6 +255,7 @@ var E = e(n(), 1),
                 ],
               }),
               (0, D.jsxs)(`div`, {
+                style: isTgMini() ? { display: `none` } : void 0,
                 className: `bg-white/[0.04] border border-white/10 rounded-2xl overflow-hidden shadow-lg transition-all`,
                 children: [
                   (0, D.jsxs)(`button`, {
@@ -275,6 +277,7 @@ var E = e(n(), 1),
                     ],
                   }),
                   O &&
+                    !isTgMini() &&
                     (0, D.jsxs)(`div`, {
                       className: `p-4 border-t border-white/10 space-y-3 bg-white/[0.04]`,
                       children: [

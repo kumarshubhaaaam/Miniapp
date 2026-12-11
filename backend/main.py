@@ -127,7 +127,7 @@ def home(request: Request):
 
 @app.get("/api/titles")
 def titles(request: Request, f: Annotated[Filters, Query()], background: BackgroundTasks):
-    if f.q and f.page == 1:
+    if f.q and f.page == 1 and live.auto_add_enabled():
         if f.media_type == "movie":
             # Newly discovered movies are drafts. Published results can be sent immediately.
             background.add_task(live.search_through, f.q)
