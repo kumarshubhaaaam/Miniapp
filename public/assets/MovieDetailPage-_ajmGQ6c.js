@@ -22,13 +22,7 @@ var S = e(n(), 1),
       w = u(),
       T = e || t,
       E = T || ``,
-      D = m(T);
-    (0, S.useEffect)(() => {
-      if (E && E.includes(`-`)) {
-        let e = m(E);
-        e && w(`/movie/${e}${n.search}`, { replace: !0 });
-      }
-    }, [E, n.search, w]);
+      D = T;
     let O = n.pathname,
       k = typeof window < `u` ? window.location.href : ``,
       A = E ? `/movie/${E}` : ``,
@@ -53,6 +47,9 @@ var S = e(n(), 1),
             year: M.year,
           });
       };
+    (0, S.useEffect)(() => {
+      if (M?.id && E && M.id !== E) w(`/movie/${M.id}${n.search}`, { replace: !0 });
+    }, [M?.id, E, n.search, w]);
     if (
       ((0, S.useEffect)(() => {
         M?.title &&

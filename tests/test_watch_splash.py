@@ -34,7 +34,7 @@ class WatchSplashTests(unittest.TestCase):
                 for width,height in [(320,640),(390,844),(768,1024),(1440,900)]:
                     page=browser.new_page(viewport={'width':width,'height':height})
                     page.on('pageerror',lambda err:errors.append(str(err)))
-                    page.route('**/api/**',lambda route: route.fulfill(json=({'source':{'kind':'embed','url':'https://www.youtube-nocookie.com/embed/abcdefghijk'}} if route.request.url.endswith('/playback') else {'id':1,'media_type':'movie','title':'Playback demo','release_date':'2024-01-01','release_status':'Released','description':'Demo description','genres':[]} if route.request.url.endswith('/titles/1') else {'sections':[],'settings':{},'items':[],'total':0,'page':1,'size':24})))
+                    page.route('**/api/**',lambda route: route.fulfill(content_type='text/html',body='<html><body>Fixture video player</body></html>') if '/api/embed/' in route.request.url else route.fulfill(json=({'source':{'kind':'embed','url':'/api/embed/abcdefghijklmnopqrstuvwx'}} if route.request.url.endswith('/playback') else {'id':1,'media_type':'movie','title':'Playback demo','release_date':'2024-01-01','release_status':'Released','description':'Demo description','genres':[]} if route.request.url.endswith('/titles/1') else {'sections':[],'settings':{},'items':[],'total':0,'page':1,'size':24})))
                     page.route('https://**/*',lambda route: route.fulfill(content_type='text/html',body='<html><body>Fixture video player</body></html>') if 'youtube-nocookie.com/embed/abcdefghijk' in route.request.url else route.abort())
                     page.goto(url+'/',wait_until='domcontentloaded')
                     splash=page.locator('#nx-home-splash');expect(splash).to_be_visible(timeout=2000)
@@ -44,7 +44,7 @@ class WatchSplashTests(unittest.TestCase):
                     page.reload(wait_until='domcontentloaded');expect(splash).to_be_hidden()
                     page.goto(url+f'/watch/nx{entry}',wait_until='domcontentloaded')
                     expect(splash).to_be_hidden();expect(page.locator('.nx-watch h1')).to_have_text('Playback demo')
-                    frame=page.locator('.nx-watch iframe');expect(frame).to_have_attribute('src','https://www.youtube-nocookie.com/embed/abcdefghijk')
+                    frame=page.locator('.nx-watch iframe');expect(frame).to_have_attribute('src','/api/embed/abcdefghijklmnopqrstuvwx')
                     expect(page.frame_locator('.nx-watch iframe').get_by_text('Fixture video player')).to_be_visible()
                     self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),width+2)
                     frame.evaluate('(el)=>el.dataset.previous="yes"');page.get_by_role('button',name='Reload player').click();expect(frame).not_to_have_attribute('data-previous','yes')

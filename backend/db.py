@@ -71,6 +71,9 @@ def migrate():
             if statement.strip():
                 raise ValueError("Incomplete migration")
             db.execute(f"PRAGMA user_version={number}")
+        from . import slugs
+
+        slugs.backfill(db)
 
 
 def audit(db, actor, action, target):

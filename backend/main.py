@@ -8,11 +8,12 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from . import admin, artwork, auth, imports, live, refresh, tgfiles
+from . import admin, artwork, auth, embedguard, imports, live, refresh, slugs, tgfiles
 from .cache import public
 from .catalog import Filters, detail, listing, mixed, related
 from .db import ROOT, database, migrate
-from .playback import allow_any_embed, approved_origins, movie_playback
+from datetime import datetime, timedelta, timezone
+from .playback import allow_any_embed, approved_origins, movie_playback, resolve as resolve_source
 
 
 @asynccontextmanager
@@ -60,7 +61,7 @@ async def headers(request: Request, call_next):
         and not (path == "/admin" or path.startswith(("/admin/", "/api/", "/assets/")))
     )
     if public_html:
-        csp = csp.replace("script-src 'self'", "script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/ https://s.ytimg.com/yts/")
+        csp = csp.replace("script-src 'self'", "script-src 'self' https://telegram.org https://www.youtube.com/iframe_api https://www.youtube.com/s/player/ https://s.ytimg.com/yts/")
     if public_html:
         # SPA navigation keeps the initial document CSP, so include approved frames on all public HTML.
         if allow_any_embed():
@@ -84,13 +85,13 @@ async def headers(request: Request, call_next):
     response.headers.update(
         {
             "X-Content-Type-Options": "nosniff",
-            "Referrer-Policy": "strict-origin-when-cross-origin" if public_html else "no-referrer",
+            "Referrer-Policy": "strict-origin-when-cross-origin" if public_html or path.startswith("/api/embed/") else "no-referrer",
             "X-Frame-Options": "DENY",
             "Content-Security-Policy": csp,
             "Cache-Control": "public,max-age=31536000,immutable"
             if path.startswith(("/assets/", "/artwork/"))
             and response.status_code == 200
-            else ("private,no-store" if path.startswith("/api/admin") or path.endswith("/playback") else "no-cache"),
+            else ("private,no-store" if path.startswith(("/api/admin", "/api/embed/")) or path.endswith("/playback") else "no-cache"),
         }
     )
     if tg_frame and "X-Frame-Options" in response.headers:
@@ -120,7 +121,7 @@ def home(request: Request):
             else:
                 result = mixed(db, s, s["maximum"])
             sections.append(dict(s) | result)
-        return {"sections": sections, "settings": admin.settings(db)}
+        return {"sections": sections, "settings": admin.public_settings(db)}
 
     return public(request, render)
 
@@ -136,25 +137,79 @@ def titles(request: Request, f: Annotated[Filters, Query()], background: Backgro
     return public(request, lambda db: listing(db, f))
 
 
-@app.get("/api/titles/{entry}/playback")
-def playback(entry: int):
+def _slug_ref(ref):
+    with database() as db:
+        return slugs.resolve(db, ref)
+
+
+def _tokenised(request, result):
+    sources = [embedguard.issue(request, src) for src in result.get("sources", [])]
+    body = {"source": sources[0] if sources else None, "reason": result.get("reason", "unavailable"), "sources": sources}
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/titles/{ref}/playback")
+def playback(ref: str, request: Request):
+    embedguard.same_site_only(request)
+    entry = _slug_ref(ref)
     with database() as db:
         cfg = admin.settings(db)
         result = movie_playback(detail(db, entry, True), cfg["embed_template"], cfg["imdb_embed_template"], cfg["primary_embed_base"])
-        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+    return _tokenised(request, result)
 
 
-@app.get("/api/titles/{entry}/related")
-def recommendations(entry: int, request: Request):
+@app.get("/api/titles/{ref}/episodes/{season}/{episode}/playback")
+def episode_playback(ref: str, season: int, episode: int, request: Request):
+    embedguard.same_site_only(request)
+    entry = _slug_ref(ref)
+    with database() as db:
+        cfg = admin.settings(db)
+        row = detail(db, entry, True)
+    empty = {"sources": [], "reason": "unavailable"}
+    if row["media_type"] not in ("series", "anime") or row.get("upcoming"):
+        return _tokenised(request, empty)
+    ep = next((e for s in row.get("seasons", []) if s.get("number") == season for e in s.get("episodes", []) if e.get("number") == episode), None)
+    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()
+    if not ep or not ep.get("playback_url") or (ep.get("air_date") and ep["air_date"] > today):
+        return _tokenised(request, empty)
+    origins = approved_origins(cfg["embed_template"], cfg["imdb_embed_template"], cfg["primary_embed_base"])
+    source = resolve_source(ep["playback_url"], origins)
+    if not source or not (source["kind"] == "direct" or source["provider"] in ("YouTube", "Vimeo")):
+        return _tokenised(request, empty)
+    return _tokenised(request, {"sources": [source | {"label": "Server 1"}], "reason": "manual"})
+
+
+@app.get("/api/embed/{token}", include_in_schema=False)
+def embed(token: str, request: Request):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", token):
+        raise HTTPException(404, "Not found")
+    return embedguard.redeem(request, token)
+
+
+@app.get("/api/titles/{ref}/related")
+def recommendations(ref: str, request: Request):
+    entry = _slug_ref(ref)
     return public(request, lambda db: related(db, entry))
 
 
-@app.get("/api/titles/{entry}")
-def title(entry: int, request: Request):
+def scrub(data):
+    """Never send provider URLs to the browser; the player asks /playback for a one-time link."""
+    data["playable"] = bool(data.get("playback_url"))
+    data["playback_url"] = ""
+    for season in data.get("seasons", []):
+        for episode in season.get("episodes", []):
+            episode["playable"] = bool(episode.get("playback_url"))
+            episode["playback_url"] = ""
+    return data
+
+
+@app.get("/api/titles/{ref}")
+def title(ref: str, request: Request):
+    entry = _slug_ref(ref)
     live.enrich(entry)
     return public(
         request,
-        lambda db: (
+        lambda db: scrub(
             detail(db, entry, True)
             | {"countdown_enabled": admin.settings(db)["countdown_enabled"]}
         ),
@@ -210,7 +265,7 @@ def mega_folder(h: str = ""):
 
 @app.get("/api/site")
 def site(request: Request):
-    return public(request, admin.settings)
+    return public(request, admin.public_settings)
 
 
 @app.get("/api/filters")
@@ -241,8 +296,16 @@ app.mount(
 )
 
 
+SLUG_PART = r"[a-z0-9][a-z0-9-]{0,127}"
+
+
+def _qs(request):
+    return ("?" + request.url.query) if request.url.query else ""
+
+
 @app.get("/{route:path}", include_in_schema=False)
-def shell(route: str):
+def shell(route: str, request: Request):
+    # Old numeric TMDB links -> title -> name link.
     legacy = re.fullmatch(r"(movie|tv|anime)/([1-9][0-9]{0,9})", route)
     if legacy:
         media = {"tv": "series"}.get(legacy[1], legacy[1])
@@ -257,15 +320,33 @@ def shell(route: str):
     normalized = route.rstrip("/")
     if normalized == "admin" or re.fullmatch(r"admin/(?:dashboard|movies|series|anime|titles|import|collections|homepage|categories|sources|settings|imports|audit|login|resources)", normalized):
         return FileResponse(ROOT / "dist/admin.html")
+
+    def slug_of(entry):
+        with database() as db:
+            return slugs.slug_for(db, entry)
+
+    # /title/12 and /watch/12 (very old) -> name links.
     old = re.fullmatch(r"(title|watch)/([1-9][0-9]{0,9})", normalized)
     if old:
         with database() as db:
             entry = detail(db, int(old[2]), True)
-        kind = {"series":"tv"}.get(entry["media_type"], entry["media_type"])
-        target = f"/{kind}/nx{entry['id']}"
+            name = slugs.slug_for(db, entry["id"])
+        kind = {"series": "tv"}.get(entry["media_type"], entry["media_type"])
+        target = f"/{kind}/{name}"
         if old[1] == "watch":
-            target = {"anime": f"/watch/anime/nx{entry['id']}", "tv": f"/watch/nx{entry['id']}/1/1"}.get(kind, f"/watch/nx{entry['id']}")
-        return RedirectResponse(target)
+            target = {"anime": f"/watch/anime/{name}", "tv": f"/watch/{name}/1/1"}.get(kind, f"/watch/{name}")
+        return RedirectResponse(target, status_code=301)
+    # /movie/nx369 and /watch/nx369/1/1 -> /movie/<movie-name>
+    nx = re.fullmatch(r"(movie|tv|anime)/nx([1-9][0-9]*)", normalized)
+    if nx:
+        name = slug_of(int(nx[2]))
+        if name:
+            return RedirectResponse(f"/{nx[1]}/{name}{_qs(request)}", status_code=301)
+    nxw = re.fullmatch(r"watch/(anime/)?nx([1-9][0-9]*)((?:/[0-9]+){0,2})", normalized)
+    if nxw:
+        name = slug_of(int(nxw[2]))
+        if name:
+            return RedirectResponse(f"/watch/{nxw[1] or ''}{name}{nxw[3]}{_qs(request)}", status_code=301)
     pages = {
         "",
         "movies",
@@ -278,8 +359,8 @@ def shell(route: str):
         "search",
         "404",
     }
-    if route.rstrip("/") not in pages and not re.fullmatch(
-        r"(?:movie|tv|anime|watch)/nx[1-9][0-9]*(?:/[0-9]+/[0-9]+)?|watch/anime/nx[1-9][0-9]*(?:/[0-9]+)?",
+    if normalized not in pages and not re.fullmatch(
+        rf"(?:movie|tv|anime)/{SLUG_PART}|watch/{SLUG_PART}(?:/[0-9]+/[0-9]+)?|watch/anime/{SLUG_PART}(?:/[0-9]+)?",
         route,
     ):
         raise HTTPException(404, "Not found")

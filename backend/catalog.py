@@ -5,10 +5,11 @@ from typing import Annotated, Literal
 from fastapi import HTTPException
 from pydantic import Field
 
+from . import slugs
 from .models import Model
 
 COLUMNS = "media_type tmdb_id imdb_id title year rating release_date status featured display_order".split()
-SUMMARY = """id,media_type,title,year,rating,status,featured,display_order,
+SUMMARY = """id,slug,media_type,title,year,rating,status,featured,display_order,
 json_extract(metadata,'$.poster_url') AS poster_url,
 json_extract(metadata,'$.backdrop_url') AS backdrop_url"""
 TODAY = "date('now','+5 hours','+30 minutes')"
@@ -99,6 +100,7 @@ def save(db, model, entry=None, *, added_via="legacy"):
             f"INSERT INTO titles({','.join(fields)}) VALUES({','.join('?' for _ in fields)})",
             [*values, now, added_via],
         ).lastrowid
+        slugs.assign(db, entry)
     else:
         if not db.execute(
             f"UPDATE titles SET {','.join(k + '=?' for k in fields)} WHERE id=?",

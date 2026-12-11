@@ -323,6 +323,14 @@ def settings(db):
     ).model_dump()
 
 
+PRIVATE_SETTINGS = ("embed_template", "imdb_embed_template", "primary_embed_base")
+
+
+def public_settings(db):
+    """Settings that are safe to show every visitor (never the player URL templates)."""
+    return {k: v for k, v in settings(db).items() if k not in PRIVATE_SETTINGS}
+
+
 @router.get("/settings")
 def read_settings():
     with database() as db:

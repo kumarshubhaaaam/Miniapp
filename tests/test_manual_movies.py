@@ -14,6 +14,14 @@ from backend.main import app
 from backend.models import Title
 
 
+
+def real_url(client, url):
+    """The page only gets /api/embed/<token>; opening it from an iframe redirects to the real player."""
+    r = client.get(url, headers={"Sec-Fetch-Dest": "iframe", "Sec-Fetch-Site": "same-origin", "User-Agent": "testclient"}, follow_redirects=False)
+    assert r.status_code == 302, r.status_code
+    return r.headers["location"]
+
+
 class ManualMovies(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -64,7 +72,9 @@ class ManualMovies(unittest.TestCase):
         def action(value):
             self.client.post("/api/admin/actions", json={"ids":[entry], "action":value}).raise_for_status()
         action("publish")
-        self.assertEqual(self.client.get(play).json()["source"]["url"], "https://manual.example.org/watch/tt0000042")
+        src = self.client.get(play).json()["source"]["url"]
+        self.assertTrue(src.startswith("/api/embed/"))
+        self.assertEqual(real_url(self.client, src), "https://manual.example.org/watch/tt0000042")
         with database(True) as db:
             row = detail(db, entry)
             model = Title.model_validate({k:v for k,v in row.items() if k in Title.model_fields})
@@ -90,7 +100,7 @@ class ManualMovies(unittest.TestCase):
             model = Title(title=movie["title"], tmdb_id=75, imdb_id="tt0000075", release_date="2002-01-01", status="published")
             save(db, model, row["id"])
         result = self.client.get(f"/api/titles/{row['id']}/playback").json()
-        self.assertEqual([s["url"] for s in result["sources"]], ["https://auto.example.org/75"])
+        self.assertEqual([real_url(self.client, s["url"]) for s in result["sources"]], ["https://auto.example.org/75"])
 
 
 class ExistingCatalog(unittest.TestCase):

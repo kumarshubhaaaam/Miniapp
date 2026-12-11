@@ -75,3 +75,15 @@ html,body{background:#08080b}
 .nx-watch-fullscreen-bar{position:absolute;bottom:0;left:0;right:0;height:48px;display:flex;align-items:center;justify-content:center;background:#08080b;z-index:3}
 .nx-watch-managed-fullscreen:fullscreen .nx-watch-notice{bottom:52px}
 .nx-watch-managed-fullscreen:fullscreen .nx-watch-wait{bottom:60px}
+
+/* ---- Fullscreen (works inside Telegram Mini App too) ---- */
+.nx-watch-screen:fullscreen,.nx-pseudo-fs{width:100%;height:100%;max-width:none;max-height:none;aspect-ratio:auto;border-radius:0;background:#000}
+.nx-pseudo-fs{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100vw!important;height:100vh!important;height:100dvh!important;display:block!important;padding-top:env(safe-area-inset-top,0)}
+html.nx-fs-lock,html.nx-fs-lock body{overflow:hidden!important;overscroll-behavior:none}
+/* the player sits inside animated / isolated wrappers: neutralise them so position:fixed covers the screen */
+html.nx-fs-lock .nx-watch,html.nx-fs-lock .nx-watch-layout,html.nx-fs-lock .nx-watch-card,html.nx-fs-lock .fx-wrap{transform:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;contain:none!important;perspective:none!important;will-change:auto!important;isolation:auto!important;position:static!important;overflow:visible!important;animation:none!important}
+.nx-watch-screen:fullscreen .nx-watch-media,.nx-pseudo-fs .nx-watch-media{height:100%}
+.nx-watch-screen.nx-has-bar:fullscreen .nx-watch-media,.nx-pseudo-fs.nx-has-bar .nx-watch-media{height:calc(100% - 48px)}
+.nx-pseudo-fs .nx-watch-fullscreen-bar{padding-bottom:env(safe-area-inset-bottom,0)}
+.nx-watch-screen.nx-has-bar:fullscreen .nx-watch-notice,.nx-pseudo-fs.nx-has-bar .nx-watch-notice{bottom:52px}
+.nx-fs-exit{position:absolute;top:max(10px,env(safe-area-inset-top,0));right:10px;z-index:5;opacity:.85}

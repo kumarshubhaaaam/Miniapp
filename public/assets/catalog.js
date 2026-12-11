@@ -17,7 +17,7 @@ export async function request(path, params = {}, signal) {
 
 export function card(row) {
   const type = row.media_type === "series" ? "tv" : row.media_type;
-  const id = "nx" + row.id;
+  const id = row.slug || "nx" + row.id;   // movie-name link, e.g. pushpa-2-the-rule-2024
   return {id, type, anilistId: type === "anime" ? id : undefined,
     title: row.title, originalTitle: row.original_title, overview: row.description,
     poster: row.poster_url || undefined, backdrop: row.backdrop_url || undefined,
@@ -58,8 +58,9 @@ function trailer(url) {
 }
 
 export async function details(id,type,signal,options={}) {
-  if (!/^nx[1-9]\d*$/.test(id)) throw new Error("Title not found");
-  const [row, related] = await Promise.all([request("/titles/"+id.slice(2),{},signal), options.watch?Promise.resolve([]):request("/titles/"+id.slice(2)+"/related",{},signal)]);
+  if (!/^(?:nx[1-9]\d*|[a-z0-9][a-z0-9-]{0,127})$/.test(id)) throw new Error("Title not found");
+  const ref = encodeURIComponent(id);
+  const [row, related] = await Promise.all([request("/titles/"+ref,{},signal), options.watch?Promise.resolve([]):request("/titles/"+ref+"/related",{},signal)]);
   const item = card(row);
   if (type && item.type !== type) throw new Error("Title not found");
   const video = trailer(row.trailer_url);

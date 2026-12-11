@@ -9,6 +9,14 @@ from backend.db import database
 from backend.catalog import save
 from backend.models import Title
 
+
+def real_url(client, url):
+    """The page only gets /api/embed/<token>; opening it from an iframe redirects to the real player."""
+    r = client.get(url, headers={"Sec-Fetch-Dest": "iframe", "Sec-Fetch-Site": "same-origin", "User-Agent": "testclient"}, follow_redirects=False)
+    assert r.status_code == 302, r.status_code
+    return r.headers["location"]
+
+
 class PlaybackTests(unittest.TestCase):
     def setUp(self):
         self.row = dict(media_type='movie',status='published',upcoming=False,tmdb_id=101,release_date='2000-01-01',playback_url='')
@@ -111,7 +119,20 @@ class PlaybackTests(unittest.TestCase):
             self.assertEqual(client.put(settings, json={'primary_embed_base':self.base+'/'}).status_code, 200)
             self.assertEqual(client.get(settings).json()['primary_embed_base'], self.base)
             result = client.get(f'/api/titles/{entry}/playback').json()
-            self.assertEqual(result['source']['url'], self.base+'/tt4154664')
+            self.assertTrue(result['source']['url'].startswith('/api/embed/'))
+            self.assertEqual(real_url(client, result['source']['url']), self.base+'/tt4154664')
+            token_url = result['source']['url']
+            # the link only works from an iframe on this site, on the same device, and is not in any public JSON
+            self.assertEqual(client.get(token_url, headers={'Sec-Fetch-Dest':'document','Sec-Fetch-Site':'none','User-Agent':'testclient'}, follow_redirects=False).status_code, 403)
+            self.assertEqual(client.get(token_url, headers={'Sec-Fetch-Dest':'iframe','Sec-Fetch-Site':'same-origin','User-Agent':'other-device'}, follow_redirects=False).status_code, 404)
+            self.assertEqual(client.get(token_url, headers={'Sec-Fetch-Dest':'iframe','Sec-Fetch-Site':'cross-site','User-Agent':'testclient'}, follow_redirects=False).status_code, 403)
+            for public_path in (f'/api/titles/{entry}', '/api/site', '/api/home'):
+                body = client.get(public_path).text
+                self.assertNotIn(self.base, body, public_path)
+                self.assertNotIn('embed_template', body, public_path)
+            slug = client.get(f'/api/titles/{entry}').json()['slug']
+            self.assertEqual(client.get(f'/api/titles/{slug}').json()['id'], entry)
+            self.assertEqual(client.get(f'/movie/nx{entry}', follow_redirects=False).headers['location'], f'/movie/{slug}')
             self.assertEqual(len(result['sources']), 2)
             for url in ('/', f'/watch/nx{entry}'):
                 csp=client.get(url).headers['content-security-policy']
