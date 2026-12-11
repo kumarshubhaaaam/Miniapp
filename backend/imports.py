@@ -394,6 +394,9 @@ if __name__ == "__main__":
     migrate()
     with (directory() / "worker.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if os.getenv("NX_SEED_TOP_ANIME", "0").lower() in {"1", "true", "yes", "on"}:
+            from .seed_anime import seed
+            print("Anime catalog seed:", seed(), flush=True)
         next_schedule = 0
         while True:
             if time.monotonic() >= next_schedule:
