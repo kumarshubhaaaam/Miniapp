@@ -38,6 +38,7 @@ app.include_router(imports.router)
 app.include_router(artwork.router)
 app.include_router(refresh.router)
 app.include_router(tgfiles.router)
+app.include_router(ads.router)
 
 
 @app.middleware("http")
@@ -346,7 +347,7 @@ def shell(route: str, request: Request):
             return RedirectResponse(f"/title/{row[0]}", status_code=307)
         raise HTTPException(404, "Title not found")
     normalized = route.rstrip("/")
-    if normalized == "admin" or re.fullmatch(r"admin/(?:dashboard|movies|series|anime|titles|import|collections|homepage|categories|sources|settings|imports|audit|login|resources)", normalized):
+    if normalized == "admin" or re.fullmatch(r"admin/(?:dashboard|movies|series|anime|titles|import|collections|homepage|categories|sources|monetization|settings|imports|audit|login|resources)", normalized):
         return FileResponse(ROOT / "dist/admin.html")
 
     def slug_of(entry):

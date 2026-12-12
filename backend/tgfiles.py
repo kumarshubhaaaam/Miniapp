@@ -15,6 +15,8 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 
+from . import ads
+
 router = APIRouter()
 APP = Path(__file__).resolve().parent / "tgapp"
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,9 +88,12 @@ async def send(request: Request):
     try:
         body = await request.json()
         token, init_data = str(body.get("token", "")), str(body.get("initData", ""))
+        visitor = str(body.get("v", ""))
     except Exception:
         return JSONResponse({"status": "error"}, headers=NO_STORE)
     if not TOKEN.fullmatch(token) or not init_data:
         return JSONResponse({"status": "invalid" if init_data else "auth"}, headers=NO_STORE)
+    if ads.locked(visitor, "files", token):
+        return JSONResponse({"status": "ad"}, headers=NO_STORE)
     data = await bot_call("POST", "/api/miniapp/send", json={"token": token, "initData": init_data})
     return JSONResponse(data if isinstance(data, dict) and "status" in data else {"status": "error"}, headers=NO_STORE)

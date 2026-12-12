@@ -1,83 +1,56 @@
-// Monetag ad for the Telegram Mini App (the main site opened inside Telegram).
-//
-// Runs only inside the Mini App: in a normal browser this module does nothing at all.
-// Admin > Settings controls it: ads_enabled, ads_zone_id and ads_site_hours (default 10).
-// The visitor sees at most one ad per ads_site_hours. The time of the last ad is kept on the device.
+// Monetag ad gate, only inside the Telegram Mini App. Rules come from the server (Admin > Monetization).
 import { isTgMini } from "./tg-guard.js";
 
-const LAST = "nx.ad.last";   // when the last ad was shown (ms)
-const RETRY = "nx.ad.retry"; // no ad was available: do not ask again before this time (ms)
-const BACKOFF = 30 * 60 * 1000;
-const FIRST_DELAY = 3000;
-const SDK = "https://libtl.com/sdk.js";
-
-const read = (key) => {
-  try {
-    return Number(localStorage.getItem(key)) || 0;
-  } catch {
-    return 0;
-  }
-};
-const write = (key, value) => {
-  try {
-    localStorage.setItem(key, String(value));
-  } catch {}
-};
-
-// True when an ad may be shown now. Pure function, so it can be tested without a browser.
-export function due(now, last, retry, hours) {
-  if (!(hours > 0)) return false;
-  if (retry && now < retry) return false;
-  return !last || now - last >= hours * 3600 * 1000;
+const KEY = "nx.ad.v";
+let memory = "";
+function visitor() {
+  try { memory = localStorage.getItem(KEY) || memory; } catch {}
+  if (!memory) memory = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try { localStorage.setItem(KEY, memory); } catch {}
+  return memory;
 }
+const post = (path, data) =>
+  fetch("/api/ads/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ v: visitor(), ...data }) })
+    .then((r) => r.json());
 
-let sdk = null;
-function loadSdk(zone) {
+function sdk(zone) {
   const name = "show_" + zone;
-  if (sdk) return sdk;
-  sdk = new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     if (typeof window[name] === "function") return resolve(window[name]);
     const tag = document.createElement("script");
-    tag.src = SDK;
+    tag.src = "https://libtl.com/sdk.js";
     tag.dataset.zone = zone;
     tag.dataset.sdk = name;
-    tag.onload = () => (typeof window[name] === "function" ? resolve(window[name]) : reject(new Error("no sdk")));
-    tag.onerror = () => reject(new Error("sdk blocked"));
+    tag.onload = () => (typeof window[name] === "function" ? resolve(window[name]) : reject());
+    tag.onerror = () => { tag.remove(); reject(); };
     document.head.appendChild(tag);
-  }).catch((error) => {
-    sdk = null;
-    throw error;
   });
-  return sdk;
 }
 
-// Ads stay away from video pages so playback is never interrupted.
-const watching = () => /^\/(watch|player)(\/|$)/.test(location.pathname);
+export const gated = () => isTgMini();
 
-let busy = false;
-async function maybeShow() {
-  if (busy || watching()) return;
-  if (read(RETRY) > Date.now()) return;
-  busy = true;
+// {ok:true} = free to continue. Otherwise an offer that watch() can show.
+export async function open(place, key) {
   try {
-    const r = await fetch("/api/site", { credentials: "omit" });
-    const cfg = await r.json();
-    const zone = String(cfg.ads_zone_id || "");
-    if (!cfg.ads_enabled || !/^[0-9]{3,12}$/.test(zone)) return;
-    if (!due(Date.now(), read(LAST), read(RETRY), Number(cfg.ads_site_hours))) return;
-    const show = await loadSdk(zone);
-    await show();
-    write(LAST, Date.now());
+    const offer = await post("open", { place, key });
+    if (!offer.ok && offer.zone) offer.ready = await sdk(offer.zone).catch(() => null);
+    return offer.ok || offer.zone ? offer : { ok: true };
   } catch {
-    write(RETRY, Date.now() + BACKOFF);
-  } finally {
-    busy = false;
+    return { ok: true };
   }
 }
 
-if (isTgMini()) {
-  setTimeout(maybeShow, FIRST_DELAY);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") maybeShow();
-  });
+export async function watch(offer) {
+  try {
+    const show = offer.ready || (await sdk(offer.zone));
+    await show(offer.format === "popup" ? { type: "pop", ymid: offer.ymid } : { ymid: offer.ymid });
+  } catch {
+    if (offer.strict) return false;
+    return post("claim", { ymid: offer.ymid, skip: 1 }).then((r) => !!r.ok, () => false); // no ad available
+  }
+  for (let i = 0; i < 8; i++) {
+    try { if ((await post("claim", { ymid: offer.ymid })).ok) return true; } catch {}
+    await new Promise((done) => setTimeout(done, 1500));
+  }
+  return false;
 }

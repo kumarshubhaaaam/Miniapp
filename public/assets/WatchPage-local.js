@@ -6,6 +6,7 @@ import {player as skPlayer} from './skeleton-shell.js';
 import {a as latestProgress,l as saveProgress,s as getProgress} from './watchProgress-DoNZTp1F.js';
 import {t as SeasonSelector} from './SeasonSelector-_dr88UKr.js';
 import {t as releaseState} from './releaseState-C2N0ZwEQ.js';
+import {gated,open as openGate,watch as watchAd} from './monetag-ads.js';
 const R=wrap(react(),1),J=jsx(),h=J.jsx,hs=J.jsxs;
 function NativePlayer({source,title,episode,season,onFailure}){
  const [state,setState]=R.useState('loading'),[retry,setRetry]=R.useState(0),last=R.useRef(0);
@@ -129,6 +130,14 @@ function EpisodeNav({d,id,season,episode}){
   })})
  ]});
 }
+// Mini App only: hold playback until the server says this item is free or the ad is done.
+function useGate(key){
+ const [st,set]=R.useState({}),live=R.useRef(key);live.current=key;
+ const run=offer=>{set({key,busy:true,offer});watchAd(offer).then(ok=>{if(live.current===key)set(ok?{key,ok}:{key,offer})})};
+ R.useEffect(()=>{if(!gated()||!key)return;openGate('watch',key).then(o=>{if(live.current!==key)return;if(o.ok)set({key,ok:true});else if(o.format==='popup')set({key,offer:o});else run(o)})},[key]);
+ const mine=st.key===key;
+ return {free:!gated()||(!!key&&mine&&!!st.ok),locked:mine&&!!st.offer&&!st.busy,unlock:()=>run(st.offer)};
+}
 export default function Watch(){
  const p=params(),id=p.tmdbId||p.anilistId,navigate=useNavigate();
  const titleQuery=useQuery({queryKey:['watch-title',id],queryFn:({signal})=>details(id,undefined,signal,{watch:true}),retry:1});
@@ -147,9 +156,10 @@ export default function Watch(){
  const wantPlayback=titleReleased&&!redirect&&(isMovie||epReleased);
  // Start the playback request in parallel with the title request (no waterfall); the title only confirms it.
  const rawS=num(p.season),rawE=num(p.episode),guessMovie=d?isMovie:rawS===undefined&&rawE===undefined;
- const early=!d&&!titleQuery.isError&&(guessMovie||(rawS!==undefined&&rawE!==undefined));
+ const early=!gated()&&!d&&!titleQuery.isError&&(guessMovie||(rawS!==undefined&&rawE!==undefined));
  const playS=guessMovie?0:(season??rawS),playE=guessMovie?0:(episode??rawE);
- const playQuery=useQuery({queryKey:['watch-play',id,playS,playE],enabled:wantPlayback||early,staleTime:0,gcTime:0,retry:1,queryFn:({signal})=>{
+ const gate=useGate(wantPlayback?id+'/'+playS+'/'+playE:null);
+ const playQuery=useQuery({queryKey:['watch-play',id,playS,playE],enabled:(wantPlayback&&gate.free)||early,staleTime:0,gcTime:0,retry:1,queryFn:({signal})=>{
   const ref=encodeURIComponent(id);
   return request(guessMovie?'/titles/'+ref+'/playback':'/titles/'+ref+'/episodes/'+playS+'/'+playE+'/playback',{},signal);
  }});
@@ -171,7 +181,7 @@ export default function Watch(){
    h(Link,{to:back,className:'nx-watch-back',children:hs(J.Fragment,{children:[h('span',{'aria-hidden':true,children:'‹'}),'Back to '+(d?'details':'home')]})}),
    hs('header',{className:'nx-watch-header',children:[hs('div',{className:'nx-watch-heading',children:[h('div',{className:'nx-watch-eyebrow',children:'NOW WATCHING'}),(!d&&loading)?h('div',{'aria-hidden':true,dangerouslySetInnerHTML:{__html:'<i class="fx-skeleton nx-sk-wtitle"></i><i class="fx-skeleton nx-sk-wmeta" style="margin-top:10px"></i>'}}):h('h1',{children:d?.title||'Player'}),metadata.length?h('div',{className:'nx-watch-meta',children:metadata.map(m=>h('span',{children:m},m))}):null]}),d?.poster?h('img',{className:'nx-watch-poster',src:d.poster,alt:'',loading:'lazy'}):null]}),
    hs('div',{className:'nx-watch-card',children:[
-    loading?h('div',{className:'nx-watch-screen nx-sk-screen',role:'status','aria-label':'Loading player',dangerouslySetInnerHTML:{__html:skPlayer()}}):sources.length?h(Players,{sources,title:d,season,episode,onRefresh:()=>playQuery.refetch()},`${id}-${season}-${episode}`):hs('div',{className:'nx-watch-screen nx-watch-empty',children:[h('span',{className:'nx-watch-empty-icon','aria-hidden':true,children:'▷'}),h('p',{children:message}),failed?h('button',{className:'btn-glass nx-watch-action',onClick:retry,children:'Retry'}):null]})
+    wantPlayback&&gate.locked?h('div',{className:'nx-watch-screen nx-watch-empty',children:h('button',{className:'btn-glass nx-watch-action',onClick:gate.unlock,children:'Unlock'})}):loading||(wantPlayback&&!gate.free)?h('div',{className:'nx-watch-screen nx-sk-screen',role:'status','aria-label':'Loading player',dangerouslySetInnerHTML:{__html:skPlayer()}}):sources.length?h(Players,{sources,title:d,season,episode,onRefresh:()=>playQuery.refetch()},`${id}-${season}-${episode}`):hs('div',{className:'nx-watch-screen nx-watch-empty',children:[h('span',{className:'nx-watch-empty-icon','aria-hidden':true,children:'▷'}),h('p',{children:message}),failed?h('button',{className:'btn-glass nx-watch-action',onClick:retry,children:'Retry'}):null]})
    ]}),
    d&&!isMovie&&!redirect?h(EpisodeNav,{d,id,season,episode}):null,
    d?hs('div',{className:'nx-watch-info',children:[h('h2',{children:ep?.name||'About this title'}),h('p',{children:ep?.overview||d.overview||'No description available.'})]}):null

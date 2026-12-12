@@ -277,10 +277,13 @@ class Settings(Model):
     # Monetag ads. They only ever run inside the Telegram Mini App, never in a normal browser.
     ads_enabled: bool = False
     ads_zone_id: str = Field(default="", max_length=12, pattern=r"^[0-9]*$")
-    # Main site: at most one ad per visitor every N hours.
-    ads_site_hours: float = Field(default=10, ge=0.1, le=720)
-    # File-share page (/tg): one ad every N files a visitor receives.
-    ads_every_files: int = Field(default=3, ge=1, le=100)
+    ads_format: Literal["interstitial", "popup"] = "interstitial"
+    ads_verify: bool = False
+    ads_strict: bool = False
+    ads_watch_on: bool = True
+    ads_watch_free: int = Field(default=5, ge=0, le=100)
+    ads_files_on: bool = True
+    ads_files_free: int = Field(default=3, ge=0, le=100)
     footer_text: str = Field(
         max_length=160, default="Decrypted Stream Discovery Platform"
     )
@@ -347,8 +350,6 @@ PRIVATE_SETTINGS = ("embed_template", "imdb_embed_template", "primary_embed_base
 def public_settings(db):
     """Settings that are safe to show every visitor (never the player URL templates)."""
     values = {k: v for k, v in settings(db).items() if k not in PRIVATE_SETTINGS}
-    if not ads.allowed():  # no popup / Monetag ads unless NX_ADS_ALLOWED=1
-        values |= {"ads_enabled": False, "ads_zone_id": ""}
     return values
 
 
@@ -367,6 +368,11 @@ def write_settings(model: Settings, user=Depends(current)):
         )
         audit(db, user["username"], "Update settings", "Site")
     return {"ok": True}
+
+
+@router.get("/monetag")
+def monetag():
+    return ads.status()
 
 
 @router.get("/audit")

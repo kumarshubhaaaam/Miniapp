@@ -86,15 +86,15 @@
     box.hidden = !shown;
   }
 
-  // Monetag ad: one ad every N files the visitor receives (N = Admin > Settings > "files per ad"). Only inside Telegram.
-  var ads = null;
-  var FILES_KEY = "nx.ad.files";
-  function loadAds() {
-    fetch("/api/site", { credentials: "omit" }).then(function (r) { return r.json(); })
-      .then(function (c) { if (c && c.ads_enabled && /^[0-9]{3,12}$/.test(String(c.ads_zone_id || ""))) ads = c; })
-      .catch(function () {});
+  // Monetag gate: the server decides when an ad is due (Admin > Monetization).
+  var memory = "";
+  function visitor() {
+    try { memory = localStorage.getItem("nx.ad.v") || memory; } catch (e) {}
+    if (!memory) memory = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    try { localStorage.setItem("nx.ad.v", memory); } catch (e) {}
+    return memory;
   }
-  function adSdk(zone) {
+  function sdk(zone) {
     var name = "show_" + zone;
     return new Promise(function (resolve, reject) {
       if (typeof window[name] === "function") return resolve(window[name]);
@@ -103,18 +103,27 @@
       tag.setAttribute("data-zone", zone);
       tag.setAttribute("data-sdk", name);
       tag.onload = function () { typeof window[name] === "function" ? resolve(window[name]) : reject(); };
-      tag.onerror = function () { reject(); };
+      tag.onerror = function () { tag.remove(); reject(); };
       document.head.appendChild(tag);
     });
   }
-  function adAfterSend(count) {
-    if (!ads || !initData) return;
-    var every = Math.max(1, Math.floor(Number(ads.ads_every_files)) || 3), before = 0;
-    try { before = Number(localStorage.getItem(FILES_KEY)) || 0; } catch (e) {}
-    var after = before + Math.max(0, Number(count) || 0);
-    try { localStorage.setItem(FILES_KEY, String(after)); } catch (e) {}
-    if (Math.floor(after / every) <= Math.floor(before / every)) return;
-    setTimeout(function () { adSdk(String(ads.ads_zone_id)).then(function (show) { return show(); }).catch(function () {}); }, 1200);
+  function claim(ymid, tries) {
+    return post("/api/ads/claim", { v: visitor(), ymid: ymid }).then(function (r) {
+      if (r.ok || tries < 1) return !!r.ok;
+      return new Promise(function (res) { setTimeout(res, 1500); }).then(function () { return claim(ymid, tries - 1); });
+    });
+  }
+  function showAd(o) {
+    return (o.ready ? Promise.resolve(o.ready) : sdk(o.zone))
+      .then(function (show) { return show(o.format === "popup" ? { type: "pop", ymid: o.ymid } : { ymid: o.ymid }); })
+      .then(function () { return claim(o.ymid, 7); }, function () { return !o.strict && post("/api/ads/claim", { v: visitor(), ymid: o.ymid, skip: 1 }).then(function (r) { return !!r.ok; }); });
+  }
+  function locked(o) {
+    setState("ready", "Locked");
+    button("Unlock", function () {
+      button("Wait…", null, { disabled: true, busy: true });
+      showAd(o).then(function (ok) { if (ok) deliver(); else locked(o); }, function () { locked(o); });
+    });
   }
 
   function fail(title, text) { showTypes(null); setState("bad", "Error"); el.title.textContent = title; el.meta.textContent = ""; button(null); say(text, "bad"); }
@@ -131,7 +140,7 @@
       return;
     }
     say("");
-    button("Send all files in Telegram", send);
+    button("Send", send);
   }
 
   function post(url, body) {
@@ -140,12 +149,23 @@
   }
 
   function send() {
+    button("Wait…", null, { disabled: true, busy: true });
+    say("");
+    post("/api/ads/open", { v: visitor(), place: "files", key: token }).then(function (o) {
+      if (o.ok || !o.zone) return deliver();
+      return sdk(o.zone).then(function (show) { o.ready = show; }, function () {}).then(function () {
+        if (o.format === "popup") return locked(o);
+        return showAd(o).then(function (ok) { if (ok) deliver(); else locked(o); });
+      });
+    }).catch(function () { done({ status: "error" }); });
+  }
+
+  function deliver() {
     setState("ready", "Sending");
     button("Sending…", null, { disabled: true, busy: true });
-    say("");
     var needAccess = user && user.allows_write_to_pm === false && tg && tg.requestWriteAccess;
     var access = needAccess ? new Promise(function (res) { try { tg.requestWriteAccess(function () { res(); }); } catch (e) { res(); } }) : Promise.resolve();
-    access.then(function () { return post("/api/tg/send", { token: token, initData: initData }); })
+    access.then(function () { return post("/api/tg/send", { token: token, initData: initData, v: visitor() }); })
       .then(done, function () { done({ status: "error" }); });
   }
 
@@ -157,7 +177,9 @@
       say("Sending your files to the chat. They arrive in a few seconds.", "ok");
       button("Open chat", closeApp);
       el.again.hidden = false;
-      adAfterSend(info && info.count);
+    } else if (s === "ad") {
+      setState("ready", "Locked");
+      button("Unlock", send);
     } else if (s === "join_required") {
       haptic("warning");
       setState("warn", "Join required");
@@ -188,7 +210,7 @@
   }
 
   el.action.addEventListener("click", function () { if (onAction) onAction(); });
-  el.again.addEventListener("click", function () { say(""); el.again.hidden = true; button("Send all files in Telegram", send); });
+  el.again.addEventListener("click", function () { say(""); el.again.hidden = true; button("Send", send); });
 
   function load() {
     if (!token) { fail("Link not found", "This link is incomplete. Open it again from the original message."); return; }
@@ -203,6 +225,5 @@
       })
       .catch(function () { fail("No connection", "Check your internet and try again."); button("Try again", load); });
   }
-  loadAds();
   load();
 })();

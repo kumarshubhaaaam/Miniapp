@@ -17,7 +17,8 @@ function run({ pathname = "/tg/PACK01", hash = "", tg = null, api = {} }) {
     document: { getElementById: id => els[id] },
     location: { pathname, hash, href: "" },
     window: {}, URLSearchParams, encodeURIComponent, decodeURIComponent, Promise, JSON, setTimeout,
-    fetch: async (url, opt) => { calls.push([url, opt && opt.body]); const r = api[url.split("?")[0]]; return { json: async () => (typeof r === "function" ? r(opt) : r) }; },
+    crypto: require("node:crypto").webcrypto, Uint8Array,
+    fetch: async (url, opt) => { calls.push([url, opt && opt.body]); const r = api[url.split("?")[0]] || (url === "/api/ads/open" ? { ok: true } : undefined); return { json: async () => (typeof r === "function" ? r(opt) : r) }; },
   };
   ctx.window.Telegram = tg ? { WebApp: tg } : undefined;
   ctx.window.document = ctx.document;
@@ -34,7 +35,7 @@ const link = { ok: true, count: 3, label: "Movie Pack", start_url: "https://t.me
   let p = run({ tg: t, api: { "/api/tg/link/PACK01": link, "/api/tg/send": { status: "sent" } } });
   await tick();
   check(p.els.title.textContent === "Movie Pack" && p.els.meta.textContent === "3 files waiting", "title + file count shown");
-  check(p.els.action.textContent === "Send all files in Telegram" && !p.els.action.hidden, "send button visible");
+  check(p.els.action.textContent === "Send" && !p.els.action.hidden, "send button visible");
   p.els.action.handlers.click(); await tick();
   const body = JSON.parse(p.calls.find(c => c[0] === "/api/tg/send")[1]);
   check(body.token === "PACK01" && body.initData === "auth_date=1&hash=x", "token + signed initData posted (no user id from the page)");
@@ -67,7 +68,7 @@ const link = { ok: true, count: 3, label: "Movie Pack", start_url: "https://t.me
   p = run({ tg: tgApp(), api: { "/api/tg/link/PACK01": { ok: false } } }); await tick();
   check(p.els.title.textContent === "Link not found", "revoked link -> link not found");
   p = run({ pathname: "/tg", hash: "#tgWebAppData=auth_date%3D1%26hash%3Dx&tgWebAppStartParam=PACK01", api: { "/api/tg/link/PACK01": link } }); await tick();
-  check(p.els.action.textContent === "Send all files in Telegram", "SDK missing: token + initData still read from URL hash");
+  check(p.els.action.textContent === "Send", "SDK missing: token + initData still read from URL hash");
 
   console.log(fails ? `\n${fails} FAILED` : "\nALL OK");
   process.exit(fails ? 1 : 0);

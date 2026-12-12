@@ -51,6 +51,12 @@ def build(prune=False):
         admin_shell = (ADMIN / "index.html").read_bytes()
         admin_version = re.search(rb'/assets/([0-9a-f]{16})/app.js', admin_shell)[1].decode()
         stable = ADMIN / "assets" / admin_version
+        digest = hashlib.sha256()
+        for file in sorted(p for p in stable.rglob("*") if p.is_file()):
+            digest.update(file.relative_to(stable).as_posix().encode() + b"\0" + file.read_bytes())
+        release = digest.hexdigest()[:16]
+        admin_shell = admin_shell.replace(admin_version.encode(), release.encode())
+        admin_version = release
         admin = stage / "cms"
         admin.mkdir()
         for name in ("assets", "admin"):
