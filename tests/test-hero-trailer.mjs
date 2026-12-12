@@ -30,9 +30,7 @@ test('touch tablets with desktop width use the poster, fine-pointer desktop reta
  const win=(matches)=>({matchMedia:q=>({matches:matches.includes(q)})});
  const desktop=['(min-width: 768px)','(hover: hover) and (pointer: fine)'];
  assert.equal(supportsHeroTrailer(win(desktop),{maxTouchPoints:0}),true);
- assert.equal(supportsHeroTrailer(win([...desktop,'(any-pointer: coarse)']),{maxTouchPoints:0}),false);
- assert.equal(supportsHeroTrailer(win(desktop),{maxTouchPoints:5}),false);
- assert.equal(supportsHeroTrailer(win(['(min-width: 768px)']),{maxTouchPoints:5}),false);
+ assert.equal(supportsHeroTrailer(win([]),{maxTouchPoints:5}),true); // phones play the trailer too
  assert.equal(supportsHeroTrailer(win(desktop),{connection:{saveData:true}}),false);
  assert.equal(supportsHeroTrailer(win([...desktop,'(prefers-reduced-motion: reduce)']),{}),false);
 });

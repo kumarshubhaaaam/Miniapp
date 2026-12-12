@@ -14,7 +14,14 @@ SDK_HOSTS = ("https://libtl.com", "https://*.libtl.com")
 HOST = re.compile(r"https://(?:\*\.)?[a-z0-9.-]+\.[a-z]{2,}")
 
 
+def allowed() -> bool:
+    """Master switch. Ads (and their CSP relaxation) stay OFF unless NX_ADS_ALLOWED=1, whatever the admin settings say."""
+    return os.getenv("NX_ADS_ALLOWED", "0").lower() in ("1", "true", "yes", "on")
+
+
 def enabled() -> bool:
+    if not allowed():
+        return False
     try:
         with database() as db:
             rows = dict(db.execute("SELECT key,value FROM settings WHERE key IN ('ads_enabled','ads_zone_id')"))

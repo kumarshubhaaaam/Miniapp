@@ -5,6 +5,7 @@ User-Agent and the Sec-Fetch headers, and then redirects to the real player. A c
 stops working on another device, in a new tab, after a few minutes, or after a few uses.
 """
 import hashlib
+import os
 import secrets
 import sqlite3
 import time
@@ -15,6 +16,9 @@ from fastapi.responses import RedirectResponse
 from .db import directory
 
 MANAGED_HOSTS = {"hdplay4u.tv", "www.hdplay4u.tv"}
+# Players that refuse to run inside a sandboxed iframe ("Please Disable Sandbox"). Only these hosts get an
+# unsandboxed frame; everything else stays sandboxed. Change with NX_UNSANDBOXED_HOSTS="host1,host2" (empty = none).
+UNSANDBOXED_HOSTS = {h.strip().lower() for h in os.getenv("NX_UNSANDBOXED_HOSTS", "framextv.fun,www.framextv.fun").split(",") if h.strip()}
 EMBED_TTL, EMBED_HITS = 30 * 60, 30          # iframe players
 DIRECT_TTL, DIRECT_HITS = 6 * 3600, 400      # <video> files (range requests hit the link many times)
 ALLOWED_DEST = {"iframe", "frame", "video", "audio", "embed", "object"}
@@ -60,6 +64,7 @@ def issue(request: Request, source):
         "kind": source["kind"],
         "url": "/api/embed/" + token,
         "managed": host in MANAGED_HOSTS,
+        "sandbox": host not in UNSANDBOXED_HOSTS,
         "provider": "Player",
         "label": source.get("label", ""),
         "events": bool(source.get("events")),

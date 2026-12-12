@@ -164,3 +164,6 @@ html,body{max-width:100%;overflow-x:hidden}
 [role=group][aria-label=Seasons]>button>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Keep page content clear of the floating bottom bar on phones */
 @media(max-width:767px){body{padding-bottom:env(safe-area-inset-bottom,0)}.nx-watch{padding-bottom:110px}}
+/* Fullscreen: no bottom "Exit fullscreen" bar - the video fills the whole screen. Exit with Back / Esc. */
+.nx-watch-managed-fullscreen:fullscreen .nx-watch-media{height:100%}
+.nx-watch-fullscreen-bar{display:none!important}

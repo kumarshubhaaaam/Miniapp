@@ -37,3 +37,14 @@
   - Aur shows jodne ke liye JSON me `{"title": "Naam", "year": 2020, "lang": "hi"}` line add karo ya chalao: `docker compose run --rm --no-deps worker python -m backend.seed_series "Show 1" "Show 2"`.
   - Ye shows home ke "Indian Web Series" rail me tab dikhte hain jab TMDB metadata (country India) aa jaye - seed ke baad worker khud refresh queue karta hai.
 - Deploy: `docker compose up -d --build` (volume mat hatana).
+
+## Update 2: "Please Disable Sandbox" + ads
+- Player: framextv.fun kaam hi nahi karta sandboxed iframe me ("Please Disable Sandbox"). Ab sirf `NX_UNSANDBOXED_HOSTS` (default framextv.fun) wale hosts ka iframe bina sandbox ke chalta hai (`backend/embedguard.py` `sandbox` flag, `WatchPage-local.js`). Baaki sab players sandboxed rehte hain. Khali karo to sab sandboxed.
+- Ads: master switch `NX_ADS_ALLOWED` (default 0). Off hone par Monetag ads kabhi nahi chalte (API ads_enabled false bhejti hai, CSP nahi khulta), admin setting ON ho tab bhi.
+- Note: provider ke apne popup ads (framextv ke andar se) sandbox ke bina rok nahi sakte. Popup-free chahiye to aisa provider lo jo sandbox me chale (`NX_EMBED_TEMPLATE` / `NX_SERIES_EMBED_TEMPLATE`).
+
+## Update 3: hero trailer phone par
+- Hero banner ka trailer pehle sirf desktop (mouse + 768px+) par chalta tha, phone/touch par jaan-bujh kar band tha (`supportsHeroTrailer`). Ab phone par bhi chalta hai (muted, inline). Sirf 'reduce motion' aur data-saver wale users ko band rehta hai. Trailer tabhi dikhta hai jab title ka `trailer_url` (TMDB metadata) bhara ho.
+
+## Update 4: fullscreen
+- Embed player fullscreen me neeche ka 'Exit fullscreen' bar hata diya, ab video poori screen bharta hai. Bahar aane ke liye phone ka Back / Esc (Telegram me uska Back button).

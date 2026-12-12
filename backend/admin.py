@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from pydantic import Field, field_validator
 
-from . import movie_lookup
+from . import ads, movie_lookup
 from .auth import current
 from .catalog import Filters, detail, identify, listing, save
 from .refresh import PROVIDER_FIELDS
@@ -346,7 +346,10 @@ PRIVATE_SETTINGS = ("embed_template", "imdb_embed_template", "primary_embed_base
 
 def public_settings(db):
     """Settings that are safe to show every visitor (never the player URL templates)."""
-    return {k: v for k, v in settings(db).items() if k not in PRIVATE_SETTINGS}
+    values = {k: v for k, v in settings(db).items() if k not in PRIVATE_SETTINGS}
+    if not ads.allowed():  # no popup / Monetag ads unless NX_ADS_ALLOWED=1
+        values |= {"ads_enabled": False, "ads_zone_id": ""}
+    return values
 
 
 @router.get("/settings")
