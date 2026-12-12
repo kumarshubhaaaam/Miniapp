@@ -47,13 +47,13 @@ var d = e(n(), 1),
       className: `fx-wrap pt-6 sm:pt-10 pb-16 space-y-10 sm:space-y-14`,
       children: [
         (0, f.jsx)(i, {
-          title: `TV Series`,
+          title: `Series`,
           subtitle: `Prestige drama, binge-worthy sci-fi, and critically acclaimed episodic television.`,
           actions: (0, f.jsxs)(f.Fragment, {
             children: [
               (0, f.jsx)(o, {
                 type: `tv`,
-                placeholder: `Search TV series`,
+                placeholder: `Search series`,
                 className: `w-full sm:w-72`,
               }),
               !v && (0, f.jsx)(a, { value: t, onChange: n }),
@@ -75,14 +75,14 @@ var d = e(n(), 1),
               className: `flex flex-col gap-10 sm:gap-14`,
               children: [
                 (0, f.jsx)(u, {
-                  title: `Trending TV`,
+                  title: `Trending Series`,
                   subtitle: `Most watched series across the network today`,
                   type: `tv`,
                   category: `trending`,
                   layout: t === `grid` ? `grid` : `rail`,
                 }),
                 (0, f.jsx)(u, {
-                  title: `Popular TV`,
+                  title: `Popular Series`,
                   subtitle: `Binge-worthy crowd favorites and cultural phenomena`,
                   type: `tv`,
                   category: `popular`,

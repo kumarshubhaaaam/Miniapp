@@ -397,6 +397,12 @@ if __name__ == "__main__":
         if os.getenv("NX_SEED_TOP_ANIME", "0").lower() in {"1", "true", "yes", "on"}:
             from .seed_anime import seed
             print("Anime catalog seed:", seed(), flush=True)
+        if os.getenv("NX_SEED_INDIA_SERIES", "0").lower() in {"1", "true", "yes", "on"}:
+            try:
+                from .seed_series import seed as seed_series
+                print("Indian series seed:", seed_series(), flush=True)
+            except Exception as exc:  # the worker must keep running without it
+                print("Indian series seed failed:", exc, flush=True)
         next_schedule = 0
         while True:
             if time.monotonic() >= next_schedule:

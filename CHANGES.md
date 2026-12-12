@@ -29,3 +29,11 @@
 - CSP: ads ON hote hi Monetag ka script (`libtl.com`) allow hota hai. Ad na dikhe to `.env` me `NX_AD_HOSTS="https://host1 https://host2"` jodo (Telegram desktop > DevTools console me blocked host dikhega).
 - Admin assets ka version badla (cache purana na rahe): `stable-admin-dist/assets/5c1e9a47d02b3f68`.
 - Tests: `node tests/test-monetag-ads.mjs`, `python -m unittest tests.test_ads -v`.
+
+## Update: mobile watch page, "Series" label, Indian series seed
+- **Mobile fix**: watch page par season pills / episode grid poore page ko chauda kar dete the (buttons aur episodes screen se bahar). `public/assets/readiness.css` ke end me "Mobile fixes" block: grid column ab shrink hota hai, season tabs apne andar scroll hote hain, Previous/Next aur Reload/Fullscreen buttons mobile par barabar chaude.
+- **TV Shows -> Series**: nav, footer, search tabs, My List, hero badge, detail pages, home title sab jagah. URL `/tv` wahi rakha (links na tootein). Migration `007_series_label.sql` home rail "Popular TV Series" ko "Popular Series" karta hai.
+- **Naye shows (Panchayat, Bigg Boss + ~60)**: `backend/seed_data/india_series.json` + `backend/seed_series.py`. Worker start par TMDB se naam search karke add karta hai (sahi poster/description/episodes), mojooda titles ko nahi chhedta, ek baar ke baad dobara nahi lagta. `TMDB_TOKEN` zaroori hai. Band karne ke liye `NX_SEED_INDIA_SERIES=0`.
+  - Aur shows jodne ke liye JSON me `{"title": "Naam", "year": 2020, "lang": "hi"}` line add karo ya chalao: `docker compose run --rm --no-deps worker python -m backend.seed_series "Show 1" "Show 2"`.
+  - Ye shows home ke "Indian Web Series" rail me tab dikhte hain jab TMDB metadata (country India) aa jaye - seed ke baad worker khud refresh queue karta hai.
+- Deploy: `docker compose up -d --build` (volume mat hatana).

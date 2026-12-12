@@ -300,7 +300,7 @@ var h = ({ item: e, onData: t }) => {
                               className: `w-1 h-1 rounded-full bg-white/40`,
                             }),
                           (0, p.jsx)(`span`, {
-                            children: V ? `Anime` : H ? `TV Series` : `Movie`,
+                            children: V ? `Anime` : H ? `Series` : `Movie`,
                           }),
                           B.genres &&
                             B.genres.length > 0 &&

@@ -161,7 +161,7 @@ var O = ({
       B = D(e.runtime),
       V = _(e.videos, e.trailer),
       H =
-        e.type === `anime` ? `Anime` : e.type === `tv` ? `TV Series` : `Movie`,
+        e.type === `anime` ? `Anime` : e.type === `tv` ? `Series` : `Movie`,
       U = e.type === `anime` ? `Anime` : e.type === `tv` ? `Series` : `Film`,
       W = [
         e.year,

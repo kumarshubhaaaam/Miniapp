@@ -156,7 +156,7 @@ export default function Watch(){
  }});
  const playback=playQuery.data;
  const sources=wantPlayback?(Array.isArray(playback?.sources)&&playback.sources.length?playback.sources:[playback?.source]).filter(validSource):[];
- const metadata=[d?.year,isMovie?'Movie':d?.type==='anime'?'Anime':d?'TV Show':null,d&&!isMovie&&season!==undefined?`Season ${season} · Episode ${episode}`:null].filter(Boolean);
+ const metadata=[d?.year,isMovie?'Movie':d?.type==='anime'?'Anime':d?'Series':null,d&&!isMovie&&season!==undefined?`Season ${season} · Episode ${episode}`:null].filter(Boolean);
  const back=d?`/${d.type==='tv'?'tv':d.type}/${id}${d.type!=='movie'&&season!==undefined&&!redirect?'?season='+season:''}`:'/';
  const loading=titleQuery.isLoading||!!redirect||(wantPlayback&&playQuery.isLoading);
  const failed=titleQuery.isError||(wantPlayback&&playQuery.isError);

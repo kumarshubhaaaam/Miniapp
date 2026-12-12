@@ -28,7 +28,7 @@ var m = e(n(), 1),
       w = [
         { id: `all`, label: `All`, count: e.length, icon: l },
         { id: `movie`, label: `Movies`, count: b, icon: o },
-        { id: `tv`, label: `TV Series`, count: x, icon: a },
+        { id: `tv`, label: `Series`, count: x, icon: a },
         { id: `anime`, label: `Anime`, count: S, icon: i },
       ];
     return (0, h.jsxs)(`div`, {

@@ -278,7 +278,7 @@ var C = ({
                             className: `inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/10 text-[10px] tabular-nums text-white/80 uppercase tracking-wider font-semibold`,
                             children: [
                               (0, g.jsx)(s, { className: `w-3 h-3` }),
-                              (0, g.jsx)(`span`, { children: `TV Series` }),
+                              (0, g.jsx)(`span`, { children: `Series` }),
                             ],
                           });
                         case `site`:

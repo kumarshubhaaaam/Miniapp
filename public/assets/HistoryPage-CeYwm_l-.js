@@ -245,7 +245,7 @@ var _ = e(n(), 1),
                     }),
                     (0, v.jsx)(`p`, {
                       className: `text-sm text-muted leading-relaxed max-w-sm mx-auto`,
-                      children: `Movies, TV series, and anime you start streaming will appear here so you can pick up where you left off.`,
+                      children: `Movies, series, and anime you start streaming will appear here so you can pick up where you left off.`,
                     }),
                   ],
                 }),

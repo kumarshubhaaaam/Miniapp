@@ -18,7 +18,7 @@ class PersonalBrowser(unittest.TestCase):
                 errors=[];missing=[]
                 page.on('pageerror',lambda e:errors.append(str(e)))
                 page.on('response',lambda r:missing.append(r.url) if r.status>=400 and '/assets/' in r.url else None)
-                for path,text in [('/','Template demo'),('/movies','Movies'),('/tv','TV'),('/anime','Anime'),('/movie/nx'+str(ids[0]),'Template demo 0'),('/search?q=Template','Template demo'),('/player','Player'),('/my-list','My List'),('/history','History'),('/admin','')]:
+                for path,text in [('/','Template demo'),('/movies','Movies'),('/tv','Series'),('/anime','Anime'),('/movie/nx'+str(ids[0]),'Template demo 0'),('/search?q=Template','Template demo'),('/player','Player'),('/my-list','My List'),('/history','History'),('/admin','')]:
                     page.goto(rt.url+path,wait_until='domcontentloaded')
                     if text:page.get_by_text(text,exact=False).first.wait_for(timeout=20000)
                     self.assertFalse(page.locator('body').inner_text().strip()=='',path)

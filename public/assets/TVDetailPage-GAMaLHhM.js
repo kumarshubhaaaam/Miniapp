@@ -274,11 +274,11 @@ var k = e(n(), 1),
     if (z) return (0, A.jsx)(a, {});
     if (B || !R || !_)
       return (0, A.jsx)(c, {
-        title: `TV Show Not Found`,
+        title: `Series Not Found`,
         message:
           V instanceof Error
             ? V.message
-            : `The requested TV series could not be loaded.`,
+            : `The requested series could not be loaded.`,
         onRetry: () => H(),
       });
     let q = (e) => {

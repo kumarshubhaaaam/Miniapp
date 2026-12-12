@@ -139,3 +139,28 @@ i.fx-skeleton{display:block;font-style:normal}
 .nx-sk-inline{padding:0}
 .nx-sk-screen{display:block}
 .nx-sk-screen .nx-sk-player{position:absolute;inset:0;height:100%;aspect-ratio:auto;border-radius:0}
+
+/* ===== Mobile fixes =====
+   Grid/flex children default to min-width:auto, so one wide row (season pills, episode grid)
+   used to stretch the whole watch page past the screen. Let every column shrink; wide rows scroll inside themselves. */
+html,body{max-width:100%;overflow-x:hidden}
+.nx-watch,.nx-watch-layout,.nx-watch-card,.nx-watch-episodes,.nx-watch-info,.nx-watch-header{min-width:0;max-width:100%}
+.nx-watch-layout{grid-template-columns:minmax(0,1fr)}
+.nx-watch-episodes>*{min-width:0}
+.nx-watch-episodes [role=list]{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
+.nx-watch-episodes [role=group]{max-width:none}
+@media(max-width:560px){
+ .nx-watch-episodes>.nx-watch-controls{flex-wrap:nowrap;gap:8px;padding:0}
+ .nx-watch-episodes>.nx-watch-controls .nx-watch-action{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:1.2}
+ .nx-watch-card>.nx-watch-controls .nx-watch-help{flex:1 1 100%}
+ .nx-watch-card>.nx-watch-controls .nx-watch-action{flex:1 1 0;min-width:0}
+ .nx-watch-heading h1{font-size:clamp(22px,7vw,30px)}
+ .nx-watch-episodes [role=list]{grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+ .nx-watch-episodes [role=list]>*{height:44px}
+}
+/* Season tabs: scroll sideways, never wider than the screen */
+[role=group][aria-label=Seasons]{overflow-x:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+[role=group][aria-label=Seasons]>button{scroll-snap-align:start;max-width:75vw}
+[role=group][aria-label=Seasons]>button>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Keep page content clear of the floating bottom bar on phones */
+@media(max-width:767px){body{padding-bottom:env(safe-area-inset-bottom,0)}.nx-watch{padding-bottom:110px}}
